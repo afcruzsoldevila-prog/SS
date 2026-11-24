@@ -1,0 +1,293 @@
+import { atom, read, update } from 'claude-code'
+import type { EngineInterface, Register, SessionRateLimit, ThemeSetArgs, ThemeStyle } from 'claude-code'
+
+import type { DeepSpacePreview, DeepSpaceUsage } from '../types'
+import { makeColors } from './make-colors.js'
+import { buildScene, VISITORS } from './scene.js'
+import type { VisitorName } from './scene.js'
+
+const SCENE = 'deep-space'
+const STORE_KEY = 'weekly'
+const NO_READING: DeepSpaceUsage = { percent: 0, source: 'none' }
+
+// The weekly usage the sun shows, and a percent /sun set to preview it.
+const usage = atom({ plugin: 'deep-space', key: 'usage' } as const, NO_READING, { shape: 'usage-2' })
+const preview = atom({ plugin: 'deep-space', key: 'preview' } as const, { percent: null, shift: 0 } as DeepSpacePreview, {
+  shape: 'preview-2',
+})
+
+const VISITOR_WORDS: Record<VisitorName, string> = {
+  planet: 'the ringed planet and its moons',
+  andromeda: 'Andromeda',
+  blackhole: 'the black hole',
+  spiral: 'the small spiral galaxy',
+  comet: 'the comet',
+  capital: 'the capital ship',
+  fighter: 'the red fighter',
+  whale: 'the space whale',
+  jellyfish: 'the space jellyfish',
+  banana: 'a banana',
+  teapot: 'a teapot',
+  voyager: 'Voyager',
+  alien: 'a funny alien',
+}
+
+function every(seconds: number): string {
+  return seconds >= 3600 ? `${seconds / 3600} h` : `${Math.round(seconds / 60)} min`
+}
+
+// Deep blue-indigo surfaces, warm white words.
+const { theme, problems } = makeColors({
+  label: 'Retro deep space',
+  only: 'dark',
+  roles: { accent: '#8f96ff', danger: '#ef6461', success: '#5cc690', warning: '#f0b44c', pro: '#d58ae6' },
+  dark: {
+    gray: {
+      anchors: {
+        'surface-0': '#0a0a24',
+        'surface-1': '#100f2e',
+        'surface-2': '#151436',
+        'surface-3': '#1a193e',
+        'text-primary': '#f7f0e3',
+        'text-secondary': '#d9d1c3',
+        'text-muted': '#aca496',
+      },
+    },
+  },
+})
+
+// Retro print: monospace type, square boxes, hard offset shadows.
+const STYLE: ThemeStyle = {
+  Text: { fontFamily: ['mono'], fontSize: 14, lineHeight: 22 },
+  Heading: { fontFamily: ['mono'], fontWeight: 'bold', letterSpacing: 2 },
+  UserMessage: {
+    backgroundColor: '#f7f0e3',
+    color: '#0a0a24',
+    radius: 0,
+    padding: 14,
+    shadow: { x: 5, y: 5, blur: 0, color: '#f5a55a' },
+  },
+  AssistantMessage: {
+    backgroundColor: '#100f2e',
+    color: '#f7f0e3',
+    radius: 0,
+    padding: 16,
+    borderColor: '#f7f0e366',
+    borderWidth: 1,
+    shadow: { x: 5, y: 5, blur: 0, color: '#2f2a7a' },
+  },
+  ToolUse: {
+    fontFamily: ['mono'],
+    color: '#d9d1c3',
+    backgroundColor: '#0a0a24',
+    radius: 0,
+    borderColor: '#f7f0e333',
+    borderWidth: 1,
+    paddingX: 8,
+  },
+}
+
+const LOOK: ThemeSetArgs = {
+  backdrop: { scene: SCENE, glass: { blur: 14, tint: '#0a0a24', opacity: 0.5 } },
+  overrideColorScheme: 'dark',
+  colors: theme,
+}
+
+/** The plan's weekly window, if the last response reported one. */
+function weekly(rateLimits: readonly SessionRateLimit[]): DeepSpaceUsage | undefined {
+  const window = rateLimits.find(limit => limit.kind === 'seven_day')
+
+  if (window === undefined) {
+    return undefined
+  }
+
+  return {
+    percent: Math.min(100, Math.max(0, window.percentUsed)),
+    source: 'seven_day',
+    ...(window.resetsAt === undefined ? {} : { resetsAt: window.resetsAt }),
+  }
+}
+
+/** The weekly reading an earlier session saw, while its week hasn't reset. */
+async function remembered($: EngineInterface): Promise<DeepSpaceUsage | undefined> {
+  const saved = await $.store.get(STORE_KEY)
+
+  if (typeof saved !== 'object' || saved === null) {
+    return undefined
+  }
+
+  const { percent, resetsAt } = saved as { percent?: unknown; resetsAt?: unknown }
+
+  if (typeof percent !== 'number' || typeof resetsAt !== 'string') {
+    return undefined
+  }
+  if (Date.parse(resetsAt) <= (await $.clock.now())) {
+    return undefined
+  }
+
+  return { percent, source: 'seven_day', resetsAt }
+}
+
+async function remember($: EngineInterface, reading: DeepSpaceUsage): Promise<void> {
+  if (reading.source === 'seven_day' && reading.resetsAt !== undefined) {
+    await $.store.set(STORE_KEY, { percent: reading.percent, resetsAt: reading.resetsAt })
+  }
+}
+
+function describeWindows(rateLimits: readonly SessionRateLimit[]): string {
+  if (rateLimits.length === 0) {
+    return 'none yet (they arrive with a reply from Claude)'
+  }
+
+  return rateLimits.map(limit => `${limit.kind} ${limit.percentUsed}%`).join(', ')
+}
+
+export const register: Register = on => {
+  on('session.start', async ($, e, next) => {
+    const unpainted = problems.find(line => line.startsWith("Desktop won't paint"))
+
+    if (unpainted !== undefined) {
+      $.ui.toast(unpainted)
+    }
+
+    const { rateLimits } = await $.session.usage()
+    const reading = weekly(rateLimits) ?? (await remembered($)) ?? NO_READING
+    await update($, usage, () => reading)
+
+    await $.command.register({
+      name: 'space',
+      description: 'Bring a visitor into view now (/space fighter), list them (/space), or /space live',
+      argumentHint: '[planet | andromeda | blackhole | spiral | comet | capital | fighter | whale | jellyfish | banana | teapot | voyager | alien | live]',
+    })
+    await $.command.register({
+      name: 'sun',
+      description: 'Show the weekly usage the sun tracks; /sun 90 previews it at 90%, /sun live goes back',
+      argumentHint: '[0-100 | live]',
+    })
+
+    let set
+
+    try {
+      set = await $.theme.set({ ...LOOK, style: STYLE })
+    } catch (error) {
+      $.ui.log(`deep-space: message style not taken, set without it: ${String(error)}`)
+      set = await $.theme.set(LOOK)
+    }
+    if (!set.isDrawn) {
+      $.ui.status(set.reason)
+    }
+
+    return next(e)
+  })
+
+  // Pushed after each turn, and when a rate-limit window moves a whole point.
+  on('session.measure', async ($, e, next) => {
+    const reading = weekly(e.rateLimits)
+
+    if (reading !== undefined) {
+      const last = await read($, usage)
+
+      if (last.source !== reading.source || Math.round(last.percent) !== Math.round(reading.percent)) {
+        await update($, usage, () => reading)
+      }
+      await remember($, reading)
+    }
+
+    return next(e)
+  })
+
+  on('command.run', { command: 'sun' }, async ($, e) => {
+    const arg = e.args.trim().toLowerCase()
+
+    if (arg === '') {
+      const { rateLimits } = await $.session.usage()
+      const live = await read($, usage)
+      const shown = await read($, preview)
+      const resets = live.resetsAt === undefined ? '' : `, resets ${new Date(live.resetsAt).toUTCString()}`
+      const sunLine =
+        live.source === 'seven_day'
+          ? `The sun shows ${Math.round(live.percent)}% of your weekly limit${resets}.`
+          : 'The sun has no weekly reading yet; it arrives with a reply from Claude.'
+      const previewLine = shown.percent === null ? '' : `\nPreviewing ${shown.percent}% right now; /sun live goes back.`
+
+      return { text: `${sunLine}${previewLine}\nUsage windows this session reports: ${describeWindows(rateLimits)}.` }
+    }
+    if (arg === 'live') {
+      await update($, preview, p => ({ ...p, percent: null }))
+
+      return { text: 'The sun follows your weekly usage again.' }
+    }
+
+    const percent = Number(arg.replace('%', ''))
+
+    if (!Number.isFinite(percent) || percent < 0 || percent > 100) {
+      return { text: 'Give a percent from 0 to 100, or "live", or nothing to see the readings.' }
+    }
+
+    await update($, preview, p => ({ ...p, percent }))
+
+    return { text: `The sun previews ${percent}%. /sun live goes back.` }
+  })
+
+  on('command.run', { command: 'space' }, async ($, e) => {
+    const arg = e.args.trim().toLowerCase()
+
+    if (arg === '') {
+      const lines = (Object.keys(VISITORS) as VisitorName[]).map(name => {
+        const v = VISITORS[name]
+
+        return `${name}: ${VISITOR_WORDS[name]}, about ${every(v.duration)} on screen, every ${every(v.cycle)}`
+      })
+
+      return { text: `Visitors, one at a time:\n${lines.join('\n')}\n/space <name> brings one into view now; /space live goes back to the real schedule.` }
+    }
+    if (arg === 'live') {
+      await update($, preview, p => ({ ...p, shift: 0 }))
+
+      return { text: 'The scene is back on its own schedule.' }
+    }
+    if (!(arg in VISITORS)) {
+      return { text: `No visitor called "${arg}". Try: ${Object.keys(VISITORS).join(', ')}.` }
+    }
+
+    const name = arg as VisitorName
+    const v = VISITORS[name]
+    const seconds = (await $.clock.now()) / 1000
+    const into = name === 'alien' ? v.start - 1 : v.start + v.duration * (name === 'comet' || name === 'fighter' || name === 'banana' ? 0.25 : 0.2)
+    const shift = into - (((seconds % v.cycle) + v.cycle) % v.cycle)
+    await update($, preview, p => ({ ...p, shift }))
+
+    return { text: `${VISITOR_WORDS[name]} is on its way into view. /space live goes back to the real schedule.` }
+  })
+
+  on('ui.render', { component: 'Backdrop' }, async ($, e, next) => {
+    if (e.props.plugin !== 'deep-space' || e.props.scene !== SCENE) {
+      return next(e)
+    }
+    if (e.surface !== 'desktop' && e.surface !== 'mobile') {
+      return next(e)
+    }
+
+    const { Svg } = $.ui.resolve(e)
+    const live = await read($, usage)
+    const shown = await read($, preview)
+    const percent = shown.percent ?? live.percent
+    const now = await $.clock.now()
+    const seconds = now / 1000 + shown.shift
+    const label =
+      shown.percent !== null
+        ? `PREVIEW · ${Math.round(percent)}%`
+        : live.source === 'seven_day'
+          ? `WEEKLY · ${Math.round(percent)}%`
+          : 'WEEKLY · --'
+    const words = shown.percent !== null ? 'previewing' : live.source === 'seven_day' ? 'at' : 'waiting for'
+
+    return (
+      <Svg
+        source={buildScene(percent / 100, seconds, label)}
+        alt={`Pixel-art deep space: a faceted sun in a Dyson sphere ${words} ${Math.round(percent)}% of the weekly usage, Earth and the Moon, stars, nebulae and asteroids, with planets, galaxies, a black hole, a comet and ships passing now and then`}
+        isInteractive
+      />
+    )
+  })
+}
