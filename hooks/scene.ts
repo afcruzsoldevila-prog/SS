@@ -169,6 +169,7 @@ export function buildScene(
     return `<g transform="translate(${x} ${y})">${asteroid(motion, 300 + i, 3 + Math.floor(random() * 4))}</g>`
   }).join('')
   const cometPath = VISITORS.comet
+  const jobLayers = job === undefined ? undefined : work(motion, job.phase, seconds - job.since, job.ship, [SUN[0], SUN[1]], [1320, 450])
 
   const body =
     `<defs>${ALIEN_DEFS}</defs>` +
@@ -188,8 +189,9 @@ export function buildScene(
     drifting(motion, 'nearTile', `<g id="nearTile">${near}${rocks}</g>`, 700) +
     `<g class="epos">${earth(motion, EARTH[0], EARTH[1])}</g>` +
     // The sun sits a little smaller in the top-left corner, clear of the conversation.
+    (jobLayers?.back ?? '') +
     `<g class="upos"><g transform="translate(${SUN[0]} ${SUN[1]}) scale(.8) translate(${-SUN[0]} ${-SUN[1]})">${sun(motion, u, label, SUN[0], SUN[1])}</g></g>` +
-    (job === undefined ? '' : work(motion, job.phase, seconds - job.since, job.ship, [SUN[0], SUN[1]], [1320, 450])) +
+    (jobLayers?.front ?? '') +
     visit('comet', comet(cometPath.to[0] - cometPath.from[0], cometPath.to[1] - cometPath.from[1])) +
     visit('capital', capitalShip(motion)) +
     visit('fighter', fighter(motion)) +

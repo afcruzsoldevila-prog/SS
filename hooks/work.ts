@@ -125,7 +125,14 @@ function forge(motion: Motion): string {
  * The work layers for a phase begun `t` seconds ago. Positions in scene units:
  * the sun's centre and the refinery's.
  */
-export function work(motion: Motion, phase: WorkPhase, t: number, ship: ShipName, sun: [number, number], plant: [number, number]): string {
+export function work(
+  motion: Motion,
+  phase: WorkPhase,
+  t: number,
+  ship: ShipName,
+  sun: [number, number],
+  plant: [number, number],
+): { back: string; front: string } {
   const [sx, sy] = sun
   const [px, py] = plant
   const park: [number, number] = [sx + 190, sy + 30]
@@ -141,11 +148,8 @@ export function work(motion: Motion, phase: WorkPhase, t: number, ship: ShipName
     `<g style="${loop('charge', '0%,100%{opacity:.35}50%{opacity:.9}', 0.8, 0, 'steps(2,end)')}"><circle r="46" fill="${color}" opacity=".18"/><circle r="28" fill="${color}" opacity=".3"/></g>`
 
   if (phase === 'harvest') {
-    // Fly in from the left, park beside the sun, reel in sparkles, then loop around it fast.
+    // Fly in from the left and park beside the sun while the sparkles stream in.
     const arrive = once('ship-in', `from{transform:translate(${-300}px,${sy - 120}px)}to{transform:translate(${park[0]}px,${park[1]}px)}`, 1.6)
-    const orbit =
-      `<g style="${loop('orbx', `from{transform:translateX(${-2 * 190}px)}to{transform:translateX(0)}`, 1.2, 4, 'ease-in-out')};animation-direction:alternate">` +
-      `<g style="${loop('orby', 'from{transform:translateY(-90px)}to{transform:translateY(90px)}', 1.2, 4.6, 'ease-in-out')};animation-direction:alternate">`
     const sparkles = Array.from({ length: 12 }, (_, i) => {
       const fly = loop(
         'sparkle',
@@ -158,11 +162,40 @@ export function work(motion: Motion, phase: WorkPhase, t: number, ship: ShipName
       return `<rect x="-4" y="${-4 + ((i * 7) % 5) * 4 - 8}" width="8" height="8" fill="${i % 3 === 0 ? '#ffffff' : '#ffd38f'}" opacity="0" style="${fly}"/>`
     }).join('')
     const stopSparkles = once('spark-stop', '0%,99%{opacity:1}100%{opacity:0}', 4, 0, 'linear')
+    const parked = once('parked', '0%,99%{opacity:1}100%{opacity:0}', 4, 0, 'linear')
 
-    return (
-      `<g style="${stopSparkles}">${sparkles}</g>` +
-      `<g style="${arrive}">${orbit}${halo('#ffd38f')}${shipSprite(motion, ship)}</g></g></g>`
+    // Then, charged, a figure of eight in depth: in front right to left, behind left to right,
+    // behind again right to left higher up, and in front left to right. The ship faces its way
+    // and shrinks with distance; behind the sun, the copy drawn under the sun shows instead.
+    const stops: [number, number, number, number, number][] = [
+      [0, sx + 210, sy + 40, 1, -1],
+      [22, sx - 210, sy + 70, 1, -1],
+      [30, sx - 250, sy + 10, 0.75, 1],
+      [45, sx + 230, sy - 50, 0.5, 1],
+      [52, sx + 260, sy - 90, 0.45, -1],
+      [67, sx - 220, sy - 100, 0.45, -1],
+      [75, sx - 260, sy - 20, 0.75, 1],
+      [95, sx + 200, sy + 80, 1, 1],
+      [100, sx + 210, sy + 40, 1, -1],
+    ]
+    const path = motion.keyframes(
+      'eight',
+      stops.map(([p, x, y, k, f]) => `${p}%{transform:translate(${x}px,${y}px) scale(${(k * f).toFixed(2)},${k.toFixed(2)})}`).join(''),
     )
+    const flight = `animation:${path} 7s ease-in-out infinite;animation-delay:${(4 - t).toFixed(2)}s`
+    const showFront = `animation:${motion.keyframes('eight-front', '0%{opacity:1}30%{opacity:0}75%{opacity:1}100%{opacity:1}')} 7s steps(1,end) infinite;animation-delay:${(4 - t).toFixed(2)}s`
+    const showBack = `animation:${motion.keyframes('eight-back', '0%{opacity:0}30%{opacity:1}75%{opacity:0}100%{opacity:0}')} 7s steps(1,end) infinite;animation-delay:${(4 - t).toFixed(2)}s`
+    const notYet = once('flying', '0%,99%{opacity:0}100%{opacity:1}', 4, 0, 'linear')
+    const flyer = (show: string): string =>
+      `<g opacity="0" style="${notYet}"><g style="${show}"><g style="${flight}">${halo('#ffd38f')}${shipSprite(motion, ship)}</g></g></g>`
+
+    return {
+      back: flyer(showBack),
+      front:
+        `<g style="${stopSparkles}">${sparkles}</g>` +
+        `<g style="${parked}"><g style="${arrive}">${halo('#ffd38f')}${shipSprite(motion, ship)}</g></g>` +
+        flyer(showFront),
+    }
   }
 
   // Deliver: race to the refinery, pour energy in, the refinery lights up and works.
@@ -178,10 +211,12 @@ export function work(motion: Motion, phase: WorkPhase, t: number, ship: ShipName
   ).join('')
   const station = forge(motion)
 
-  return (
+  return {
+    back: '',
+    front:
     `<g transform="translate(${px} ${py})">${station}</g>` +
     pour +
     // Docked, the ship turns to face the refinery.
     `<g style="${travel}">${halo('#5fd8f0')}<g transform="scale(-1 1)">${shipSprite(motion, ship)}</g></g>`
-  )
+  }
 }
