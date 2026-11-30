@@ -5,7 +5,7 @@
 // never gets crowded. Every motion's phase comes from the clock, so a redraw
 // picks up where the last one was.
 
-import { andromeda, asteroid, blackHole, comet, pinwheel, ringedPlanet } from './bodies.js'
+import { andromeda, asteroid, blackHole, comet, pinwheel, ringedPlanet, smallPlanet } from './bodies.js'
 import { earth } from './earth.js'
 import { ALIEN_DEFS, alien, banana, jellyfish, teapot, voyager, whale } from './extras.js'
 import { Motion } from './motion.js'
@@ -38,6 +38,13 @@ export const VISITORS = {
   banana: { cycle: 2400, start: 2080, duration: 80, from: [-100, 140], to: [1700, 520] },
   teapot: { cycle: 4800, start: 400, duration: 120, from: [1700, 640], to: [-100, 560] },
   voyager: { cycle: 4800, start: 3940, duration: 420, from: [-160, 560], to: [1760, 520] },
+  // The other planets: small and far, one at a time, each by its own kind of path.
+  mercury: { cycle: 3600, start: 0, duration: 300, from: [1700, -40], to: [-60, 1040] },
+  venus: { cycle: 3600, start: 600, duration: 420, from: [-60, 700], to: [1660, 660] },
+  mars: { cycle: 3600, start: 1200, duration: 360, from: [1000, -40], to: [1040, 1040] },
+  jupiter: { cycle: 3600, start: 1800, duration: 480, from: [1680, 120], to: [-80, 140] },
+  uranus: { cycle: 3600, start: 2400, duration: 420, from: [-60, 1040], to: [1660, -40] },
+  neptune: { cycle: 3600, start: 3000, duration: 420, from: [760, 1040], to: [700, -40] },
   // The alien's show: it swoops in from `from` and stops at `to` for a few seconds.
   alien: { cycle: 6000, start: 4920, duration: 12, from: [1960, 180], to: [1060, 440] },
 } as const satisfies Record<string, { cycle: number; start: number; duration: number; from: readonly [number, number]; to: readonly [number, number] }>
@@ -157,6 +164,7 @@ export function buildScene(usage: number, seconds: number, label: string): strin
     `<rect width="${W}" height="${H}" fill="#06061c"/>` +
     `<g class="upos">${sunGlow(motion, u, SUN[0], SUN[1])}</g>` +
     drifting(motion, 'farTile', `<g id="farTile">${nebulae()}${far}</g>`, 1800) +
+    (['mercury', 'venus', 'mars', 'jupiter', 'uranus', 'neptune'] as const).map(p => visit(p, smallPlanet(p))).join('') +
     drifting(motion, 'midTile', `<g id="midTile">${mid}</g>`, 1100) +
     visit('andromeda', andromeda()) +
     visit('spiral', pinwheel(motion)) +

@@ -278,3 +278,53 @@ export function comet(dx: number, dy: number): string {
 
   return sprite(c, 0, 0, P)
 }
+
+// ---- The other planets, small and far ---------------------------------------
+
+type PlanetKind = 'mercury' | 'venus' | 'mars' | 'jupiter' | 'uranus' | 'neptune'
+
+/** A small far planet, lit from the upper left, with the touch that tells it apart. */
+export function smallPlanet(kind: PlanetKind): string {
+  const looks: Record<PlanetKind, { r: number; colors: string[] }> = {
+    mercury: { r: 4, colors: ['#1e1a24', '#5e5862', '#a9a19c', '#d6cfc8'] },
+    venus: { r: 6, colors: ['#2e2218', '#8a6e48', '#d6bd8a', '#f3e3b8'] },
+    mars: { r: 5, colors: ['#22100c', '#7a3020', '#c25a34', '#e8864e'] },
+    jupiter: { r: 10, colors: ['#241a16', '#7a5a42', '#c9a37a', '#ecd8b8'] },
+    uranus: { r: 7, colors: ['#102830', '#3d8e9c', '#86d0d8', '#c4eef0'] },
+    neptune: { r: 7, colors: ['#0a1640', '#244aa8', '#4f7fe0', '#8fb4f6'] },
+  }
+  const { r, colors } = looks[kind]
+  const c = new Canvas().paint(-r, -r, r, r, (x, y) => {
+    if (!inDisc(x, y, r)) {
+      return undefined
+    }
+    const l = shadeOf(x, y, r)
+    let v = (l + 0.3) / 1.25
+
+    if (kind === 'jupiter') {
+      v += Math.sin((y + 0.5) * 1.3) * 0.12
+      if (Math.hypot(x + 0.5 - 3, y + 0.5 - 3) < 1.6) {
+        return '#c4563a'
+      }
+    }
+    if (kind === 'mars' && y < -r + 2) {
+      return '#f2eee8'
+    }
+    if (kind === 'neptune' && Math.hypot(x + 0.5 + 2, y + 0.5 - 1) < 1.3) {
+      return '#0a1640'
+    }
+
+    return ramp(colors, v, x, y, 0.4)
+  })
+
+  // Uranus wears its faint ring on end.
+  if (kind === 'uranus') {
+    ellipseCells(4, 10, 0.2, 1, (x, y, near) => {
+      if (near || !inDisc(x, y, r)) {
+        c.set(x, y, '#c4eef088')
+      }
+    })
+  }
+
+  return sprite(c, 0, 0, P)
+}

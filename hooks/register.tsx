@@ -30,6 +30,12 @@ const VISITOR_WORDS: Record<VisitorName, string> = {
   teapot: 'a teapot',
   voyager: 'Voyager',
   alien: 'a funny alien',
+  mercury: 'Mercury',
+  venus: 'Venus',
+  mars: 'Mars',
+  jupiter: 'Jupiter',
+  uranus: 'Uranus',
+  neptune: 'Neptune',
 }
 
 function every(seconds: number): string {
@@ -187,7 +193,7 @@ export const register: Register = on => {
     await $.command.register({
       name: 'space',
       description: 'Bring a visitor into view now (/space fighter), list them (/space), or /space live',
-      argumentHint: '[planet | andromeda | blackhole | spiral | comet | capital | fighter | whale | jellyfish | banana | teapot | voyager | alien | live]',
+      argumentHint: '[planet | andromeda | blackhole | spiral | comet | capital | fighter | whale | jellyfish | banana | teapot | voyager | alien | mercury | venus | mars | jupiter | uranus | neptune | debug | live]',
     })
     await $.command.register({
       name: 'sun',
