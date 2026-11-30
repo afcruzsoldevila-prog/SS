@@ -8,7 +8,7 @@ export type DeepSpaceUsage = { percent: number; source: DeepSpaceSource; resetsA
  * What a preview asked for: a percent set with /sun (null follows live usage),
  * and seconds /space moved the scene's clock on to bring a visitor into view.
  */
-export type DeepSpacePreview = { percent: number | null; shift: number }
+export type DeepSpacePreview = { percent: number | null; shift: number; simple?: boolean }
 
 declare module 'claude-code' {
   interface PluginState {

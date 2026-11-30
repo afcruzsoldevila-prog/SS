@@ -33,7 +33,14 @@ const VISITOR_WORDS: Record<VisitorName, string> = {
 }
 
 function every(seconds: number): string {
-  return seconds >= 3600 ? `${seconds / 3600} h` : `${Math.round(seconds / 60)} min`
+  if (seconds < 60) {
+    return `${seconds} s`
+  }
+  const minutes = Math.round(seconds / 60)
+  const h = Math.floor(minutes / 60)
+  const m = minutes % 60
+
+  return h === 0 ? `${m} min` : m === 0 ? `${h} h` : `${h} h ${m} min`
 }
 
 // Deep blue-indigo surfaces, warm white words.
@@ -173,9 +180,6 @@ export const register: Register = on => {
       $.ui.log(`deep-space: message style not taken, set without it: ${String(error)}`)
       set = await $.theme.set(LOOK)
     }
-    if (!set.isDrawn) {
-      $.ui.status(set.reason)
-    }
 
     return next(e)
   })
@@ -241,6 +245,22 @@ export const register: Register = on => {
 
       return { text: `Visitors, one at a time:\n${lines.join('\n')}\n/space <name> brings one into view now; /space live goes back to the real schedule.` }
     }
+    if (arg === 'ground') {
+      const set = await $.theme.set({ ...LOOK, backdrop: { color: '#b3261e' } })
+
+      return { text: set.isDrawn ? 'Showing a plain red background (no animation). /space full goes back.' : `The app says it can't draw it: ${set.reason}` }
+    }
+    if (arg === 'full') {
+      const set = await $.theme.set(LOOK)
+      await update($, preview, p => ({ ...p, simple: false }))
+
+      return { text: set.isDrawn ? 'Back to the full scene.' : `The app says it can't draw it: ${set.reason}` }
+    }
+    if (arg === 'test' || arg === 'full') {
+      await update($, preview, p => ({ ...p, simple: arg === 'test' }))
+
+      return { text: arg === 'test' ? 'Showing a simple test scene: a big orange circle on blue. /space full goes back.' : 'Back to the full scene.' }
+    }
     if (arg === 'live') {
       await update($, preview, p => ({ ...p, shift: 0 }))
 
@@ -261,7 +281,9 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'Backdrop' }, async ($, e, next) => {
-    if (e.props.plugin !== 'deep-space' || e.props.scene !== SCENE) {
+    // Only this mod names its scene 'deep-space'; the plugin's label can carry its
+    // marketplace (deep-space@deep-space), so match on the start of it.
+    if (e.props.scene !== SCENE || !e.props.plugin.startsWith('deep-space')) {
       return next(e)
     }
     if (e.surface !== 'desktop' && e.surface !== 'mobile') {
@@ -269,6 +291,16 @@ export const register: Register = on => {
     }
 
     const { Svg } = $.ui.resolve(e)
+
+    if ((await read($, preview)).simple === true) {
+      return (
+        <Svg
+          source={'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice"><rect width="160" height="100" fill="#1b2a8a"/><circle cx="40" cy="30" r="18" fill="#f5a55a"/></svg>'}
+          alt="A test scene: an orange circle on blue"
+          isInteractive
+        />
+      )
+    }
     const live = await read($, usage)
     const shown = await read($, preview)
     const percent = shown.percent ?? live.percent
