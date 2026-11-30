@@ -163,3 +163,55 @@ export function fighter(motion: Motion): string {
 
   return motion.frames([flame(8, 0), flame(11, -1), flame(9, 1)], 0.75) + sparks + sprite(ship, 0, 0, P)
 }
+
+// ---- Sonnet's scout and Haiku's dart ------------------------------------------
+
+/** Sonnet's ship: a sleek teal scout with twin pods, nose to the right, on a green ion drive. */
+export function scout(motion: Motion): string {
+  const ship = new Canvas()
+
+  fill(ship, [[-14, -2], [10, -1], [16, 0], [10, 1], [-14, 3]], (x, y) => (y < 0 ? '#7fe0c8' : y > 1 ? '#2a7f74' : '#47b8a4'))
+  fill(ship, [[-12, -7], [-2, -4], [-4, -2], [-13, -3]], () => '#3a9c8c')
+  fill(ship, [[-12, 8], [-2, 5], [-4, 3], [-13, 4]], () => '#2a7f74')
+  fill(ship, [[2, -2], [7, -1], [7, 0], [2, 0]], () => '#d8fff4')
+  ship.set(-11, -6, '#ffe9b0')
+  ship.set(-11, 6, '#ffe9b0')
+  const drive = (length: number): string => {
+    const c = new Canvas()
+
+    for (const y of [0, 1]) {
+      for (let i = 0; i < length; i++) {
+        c.set(-15 - i, y, i < 2 ? '#e8fff6' : i < 5 ? '#7affc8' : '#3acf9a88')
+      }
+    }
+
+    return sprite(c, 0, 0, P)
+  }
+
+  return motion.frames([drive(6), drive(9), drive(7)], 0.9) + sprite(ship, 0, 0, P)
+}
+
+/** Haiku's ship: a small white dart in a gold ring, nose to the right, puffing short pulses. */
+export function dart(motion: Motion): string {
+  const ship = new Canvas()
+
+  fill(ship, [[-6, -2], [7, 0], [-6, 2]], (x, y) => (y < 0 ? '#ffffff' : '#c9c3d6'))
+  for (let i = 0; i < 48; i++) {
+    const a = (i / 48) * 2 * Math.PI
+    ship.set(Math.round(-1 + 5 * Math.cos(a)), Math.round(4.6 * Math.sin(a)), '#f0c75a')
+  }
+  ship.set(2, 0, '#7fc4f0')
+  const puff = (on: boolean): string => {
+    const c = new Canvas()
+
+    if (on) {
+      c.set(-7, 0, '#fff1b0')
+      c.set(-8, 0, '#ffc24a')
+      c.set(-9, 0, '#ffc24a88')
+    }
+
+    return sprite(c, 0, 0, P)
+  }
+
+  return motion.frames([puff(true), puff(false)], 0.5) + sprite(ship, 0, 0, P)
+}

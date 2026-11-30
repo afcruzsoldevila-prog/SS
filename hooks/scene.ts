@@ -12,6 +12,8 @@ import { Motion } from './motion.js'
 import { Canvas, seeded, sprite } from './pixel.js'
 import { capitalShip, fighter } from './ships.js'
 import { sun, sunGlow } from './sun.js'
+import { work } from './work.js'
+import type { ShipName, WorkPhase } from './work.js'
 
 const W = 1600
 const H = 1000
@@ -138,10 +140,19 @@ function drifting(motion: Motion, id: string, inner: string, period: number): st
  * @param seconds the clock in seconds (plus any shift a preview asked for)
  * @param label the words under the sun
  */
-export function buildScene(usage: number, seconds: number, label: string): string {
+export function buildScene(
+  usage: number,
+  seconds: number,
+  label: string,
+  job?: { phase: WorkPhase; since: number; ship: ShipName },
+): string {
   const u = Math.min(1, Math.max(0, usage))
   const motion = new Motion(seconds)
   const visit = (name: VisitorName, inner: string): string => {
+    // While a ship is at work, the visitors step aside.
+    if (job !== undefined) {
+      return ''
+    }
     const v = VISITORS[name]
 
     return motion.visit(`v-${name}`, inner, v.cycle, v.start, v.duration, [v.from[0], v.from[1]], [v.to[0], v.to[1]])
@@ -178,6 +189,7 @@ export function buildScene(usage: number, seconds: number, label: string): strin
     `<g class="epos">${earth(motion, EARTH[0], EARTH[1])}</g>` +
     // The sun sits a little smaller in the top-left corner, clear of the conversation.
     `<g class="upos"><g transform="translate(${SUN[0]} ${SUN[1]}) scale(.8) translate(${-SUN[0]} ${-SUN[1]})">${sun(motion, u, label, SUN[0], SUN[1])}</g></g>` +
+    (job === undefined ? '' : work(motion, job.phase, seconds - job.since, job.ship, [SUN[0], SUN[1]], [1220, 560])) +
     visit('comet', comet(cometPath.to[0] - cometPath.from[0], cometPath.to[1] - cometPath.from[1])) +
     visit('capital', capitalShip(motion)) +
     visit('fighter', fighter(motion)) +

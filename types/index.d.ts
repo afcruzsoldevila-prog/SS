@@ -10,11 +10,15 @@ export type DeepSpaceUsage = { percent: number; source: DeepSpaceSource; resetsA
  */
 export type DeepSpacePreview = { percent: number | null; shift: number; simple?: boolean }
 
+/** What the ship is doing: nothing, reeling in the sun's energy, or delivering it; since when, in seconds, and which ship. */
+export type DeepSpaceActivity = { phase: 'idle' | 'harvest' | 'deliver'; since: number; ship: 'capital' | 'fighter' | 'scout' | 'dart' }
+
 declare module 'claude-code' {
   interface PluginState {
     'deep-space': {
       usage: Shaped<DeepSpaceUsage>
       preview: Shaped<DeepSpacePreview>
+      activity: Shaped<DeepSpaceActivity>
     }
   }
 }

@@ -1,9 +1,10 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, SessionRateLimit, ThemeSetArgs, ThemeStyle } from 'claude-code'
 
-import type { DeepSpacePreview, DeepSpaceUsage } from '../types'
+import type { DeepSpaceActivity, DeepSpacePreview, DeepSpaceUsage } from '../types'
 import { makeColors } from './make-colors.js'
 import { buildScene, VISITORS } from './scene.js'
+import { shipFor } from './work.js'
 import type { VisitorName } from './scene.js'
 
 const SCENE = 'deep-space'
@@ -48,6 +49,11 @@ function every(seconds: number): string {
 
   return h === 0 ? `${m} min` : m === 0 ? `${h} h` : `${h} h ${m} min`
 }
+
+// What the ship is up to while Claude works.
+const activity = atom({ plugin: 'deep-space', key: 'activity' } as const, { phase: 'idle', since: 0, ship: 'scout' } as DeepSpaceActivity, {
+  shape: 'activity-1',
+})
 
 // Deep blue-indigo surfaces, warm white words.
 const { theme, problems } = makeColors({
@@ -97,6 +103,20 @@ const STYLE: ThemeStyle = {
     borderColor: '#f7f0e333',
     borderWidth: 1,
     paddingX: 8,
+  },
+}
+
+// While the refinery works and a little after: Claude's answer boxes glow with the energy.
+const GLOW_STYLE: ThemeStyle = {
+  ...STYLE,
+  AssistantMessage: {
+    backgroundColor: '#0f1a33',
+    color: '#f7f0e3',
+    radius: 0,
+    padding: 16,
+    borderColor: '#5fd8f0',
+    borderWidth: 2,
+    shadow: { x: 0, y: 0, blur: 18, color: '#5fd8f0aa' },
   },
 }
 
@@ -165,11 +185,12 @@ const note = (line: string): void => {
   }
 }
 let drawAsks = 0
+let glowTimer: { cancel: () => void } | undefined
 
 /** Sets the look (with message styling where the app takes it) and notes the answer. */
-async function setLook($: EngineInterface, why: string): Promise<void> {
+async function setLook($: EngineInterface, why: string, style: ThemeStyle = STYLE): Promise<void> {
   try {
-    const set = await $.theme.set({ ...LOOK, style: STYLE })
+    const set = await $.theme.set({ ...LOOK, style })
     note(`set (${why}): ${set.isDrawn ? `drawn, request ${set.requestId}` : `not drawn: ${set.reason}`}`)
   } catch (error) {
     note(`set with style refused (${why}): ${String(error)}`)
@@ -213,6 +234,47 @@ export const register: Register = on => {
 
     if (e.surface === 'desktop' || e.surface === 'mobile') {
       await setLook($, `${e.surface} connected`)
+    }
+
+    return done
+  })
+
+  // A prompt goes in: the model's ship flies to the sun and reels in its energy.
+  on('prompt.submit', async ($, e, next) => {
+    const done = await next(e)
+
+    if (e.command === undefined && !e.text.trim().startsWith('/')) {
+      const ship = shipFor(await $.session.model())
+      const since = (await $.clock.now()) / 1000
+      await update($, activity, () => ({ phase: 'harvest', since, ship }))
+    }
+
+    return done
+  })
+
+  // Claude starts thinking and writing: the ship delivers to the refinery, and the answer boxes glow.
+  on('turn.step', async function* ($, e, next) {
+    if (e.agentId === undefined && e.index === 0) {
+      const ship = shipFor(e.model)
+      const since = (await $.clock.now()) / 1000
+      await update($, activity, () => ({ phase: 'deliver', since, ship }))
+      glowTimer?.cancel()
+      await setLook($, 'glow', GLOW_STYLE)
+    }
+
+    return yield* next(e)
+  })
+
+  // The answer is done: the ship heads home, and the glow fades a little later.
+  on('turn.complete', async ($, e, next) => {
+    const done = await next(e)
+
+    if (e.agentId === undefined) {
+      await update($, activity, a => ({ ...a, phase: 'idle' as const }))
+      glowTimer?.cancel()
+      glowTimer = $.clock.after(15000, async () => {
+        await setLook($, 'glow faded')
+      })
     }
 
     return done
@@ -336,6 +398,8 @@ export const register: Register = on => {
     const percent = shown.percent ?? live.percent
     const now = await $.clock.now()
     const seconds = now / 1000 + shown.shift
+    const act = await read($, activity)
+    const job = act.phase === 'idle' ? undefined : { phase: act.phase, since: act.since + shown.shift, ship: act.ship }
     const label =
       shown.percent !== null
         ? `PREVIEW · ${Math.round(percent)}%`
@@ -346,7 +410,7 @@ export const register: Register = on => {
 
     return (
       <Svg
-        source={buildScene(percent / 100, seconds, label)}
+        source={buildScene(percent / 100, seconds, label, job)}
         alt={`Pixel-art deep space: a faceted sun in a Dyson sphere ${words} ${Math.round(percent)}% of the weekly usage, Earth and the Moon, stars, nebulae and asteroids, with planets, galaxies, a black hole, a comet and ships passing now and then`}
         isInteractive
       />
