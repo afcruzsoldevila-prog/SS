@@ -174,7 +174,9 @@ export function work(
   const [px, py] = plant
   const park: [number, number] = [sx + 190, sy + 30]
   // The ship docks on the refinery's far (right) side, clear of the conversation.
-  const dock: [number, number] = [px + 230, py]
+  // Long ships dock closer, so their tails stay on screen.
+  const reach = ship === 'capital' ? 130 : ship === 'fighter' ? 100 : ship === 'scout' ? 70 : 45
+  const dock: [number, number] = [Math.min(px + 230, 1600 - reach - 10), py]
   const once = (name: string, body: string, seconds: number, start = 0, timing = 'ease-out'): string =>
     `animation:${motion.keyframes(name, body)} ${seconds}s ${timing} 1 both;animation-delay:${(start - t).toFixed(2)}s`
   const loop = (name: string, body: string, seconds: number, start = 0, timing = 'linear'): string =>
@@ -300,14 +302,22 @@ export function work(
     `<circle cx="${px}" cy="${py}" r="${gaugeR}" fill="none" stroke="#5fd8f0" stroke-width="8" stroke-dasharray="${gaugeLen}" transform="rotate(-90 ${px} ${py})" style="${cycle('gauge', `0%{stroke-dashoffset:${gaugeLen}}${pc(1)}{stroke-dashoffset:${gaugeLen}}${pc(5)}{stroke-dashoffset:0}100%{stroke-dashoffset:0}`, 'steps(24,end)')}"/>` +
     `<circle cx="${px}" cy="${py}" r="30" fill="#bff6ff" style="${loop('core-flare', '0%,100%{opacity:.15}50%{opacity:.55}', 0.6, 0, 'steps(2,end)')}"/>` +
     `<g style="${loop('label-blink', '0%,100%{opacity:1}50%{opacity:.4}', 1.2, 0, 'steps(2,end)')}">${sprite(pixelText('CHARGING', '#5fd8f0'), px, py - 150, P)}</g>`
+  // The forge's beam toward the conversation: thick and bright, ending in an impact glow at the panel's edge.
   const beamCells = new Canvas()
-  for (let x = 0; x < 70; x++) {
-    beamCells.set(-x - 30, Math.round(x * 0.12), x % 4 === 0 ? '#ffffff' : '#5fd8f0')
-    beamCells.set(-x - 30, Math.round(x * 0.12) + 1, '#5fd8f088')
+  for (let x = 0; x < 50; x++) {
+    const y = Math.round(x * 0.1)
+    beamCells.set(-x - 30, y - 1, '#5fd8f088')
+    beamCells.set(-x - 30, y, x % 4 === 0 ? '#ffffff' : '#bff6ff')
+    beamCells.set(-x - 30, y + 1, '#5fd8f0')
+    beamCells.set(-x - 30, y + 2, '#5fd8f088')
   }
+  const impact: [number, number] = [px - 80 * P, py + 20]
   const beam =
-    `<g opacity="0" style="${window('d-beam', 1.2, 5)}"><g transform="translate(${px} ${py})">` +
-    `<g style="${loop('beam-pulse', '0%,100%{opacity:.55}50%{opacity:1}', 0.8, 0, 'steps(2,end)')}">${sprite(beamCells, 0, 0, P)}</g></g></g>`
+    `<g opacity="0" style="${window('d-beam', 1.2, 5)}">` +
+    `<g transform="translate(${px} ${py})"><g style="${loop('beam-pulse', '0%,100%{opacity:.6}50%{opacity:1}', 0.8, 0, 'steps(2,end)')}">${sprite(beamCells, 0, 0, P)}</g></g>` +
+    `<g style="${loop('impact', '0%,100%{opacity:.5}50%{opacity:1}', 0.8, 0, 'steps(2,end)')}">` +
+    `<circle cx="${impact[0]}" cy="${impact[1]}" r="90" fill="#5fd8f0" opacity=".14"/><circle cx="${impact[0]}" cy="${impact[1]}" r="52" fill="#5fd8f0" opacity=".25"/><circle cx="${impact[0]}" cy="${impact[1]}" r="22" fill="#e6fdff" opacity=".7"/>` +
+    `</g></g>`
 
   // Hunting, 6.2 to 13.2 s: across the open space below the sun, two shots, two bursts.
   const hunt = cycle(
