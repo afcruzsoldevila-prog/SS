@@ -16,7 +16,7 @@ import { sun, sunGlow } from './sun.js'
 const W = 1600
 const H = 1000
 const P = 4
-const SUN = [540, 300] as const
+const SUN = [210, 190] as const
 const EARTH = [1320, 776] as const
 
 /**
@@ -167,7 +167,8 @@ export function buildScene(usage: number, seconds: number, label: string): strin
     visit('jellyfish', jellyfish(motion)) +
     drifting(motion, 'nearTile', `<g id="nearTile">${near}${rocks}</g>`, 700) +
     `<g class="epos">${earth(motion, EARTH[0], EARTH[1])}</g>` +
-    `<g class="upos">${sun(motion, u, label, SUN[0], SUN[1])}</g>` +
+    // The sun sits a little smaller in the top-left corner, clear of the conversation.
+    `<g class="upos"><g transform="translate(${SUN[0]} ${SUN[1]}) scale(.8) translate(${-SUN[0]} ${-SUN[1]})">${sun(motion, u, label, SUN[0], SUN[1])}</g></g>` +
     visit('comet', comet(cometPath.to[0] - cometPath.from[0], cometPath.to[1] - cometPath.from[1])) +
     visit('capital', capitalShip(motion)) +
     visit('fighter', fighter(motion)) +
@@ -177,7 +178,7 @@ export function buildScene(usage: number, seconds: number, label: string): strin
   const style =
     `<style>${motion.css()}` +
     // On a tall screen, bring the sun and Earth in toward the middle.
-    `@media (max-aspect-ratio: 1/1){.upos{transform:translate(232px,-76px)}.epos{transform:translate(-472px,-20px)}}` +
+    `@media (max-aspect-ratio: 1/1){.upos{transform:translate(562px,0)}.epos{transform:translate(-472px,-20px)}}` +
     `</style>`
 
   return (
