@@ -1,5 +1,8 @@
 {
   "name": "deep-space",
   "owner": { "name": "afcruzsoldevila-prog" },
-  "plugins": [{ "name": "deep-space", "source": "./" }]
+  "plugins": [
+    { "name": "deep-space", "source": "./" },
+    { "name": "worlds", "source": "./worlds" }
+  ]
 }
