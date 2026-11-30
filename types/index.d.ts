@@ -11,7 +11,15 @@ export type DeepSpaceUsage = { percent: number; source: DeepSpaceSource; resetsA
 export type DeepSpacePreview = { percent: number | null; shift: number; simple?: boolean }
 
 /** What the ship is doing: nothing, reeling in the sun's energy, or delivering it; since when, in seconds, and which ship. */
-export type DeepSpaceActivity = { phase: 'idle' | 'harvest' | 'deliver'; since: number; ship: 'capital' | 'fighter' | 'scout' | 'dart' }
+export type DeepSpaceActivity = {
+  phase: 'idle' | 'harvest' | 'deliver'
+  since: number
+  ship: 'capital' | 'fighter' | 'scout' | 'dart'
+  /** Claude has started answering: deliver once the ship has had its time at the sun. */
+  answering?: boolean
+  /** When the answer finished, in seconds: the ship goes home a little after. */
+  doneAt?: number
+}
 
 declare module 'claude-code' {
   interface PluginState {

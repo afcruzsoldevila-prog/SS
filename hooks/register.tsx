@@ -52,7 +52,7 @@ function every(seconds: number): string {
 
 // What the ship is up to while Claude works.
 const activity = atom({ plugin: 'deep-space', key: 'activity' } as const, { phase: 'idle', since: 0, ship: 'scout' } as DeepSpaceActivity, {
-  shape: 'activity-1',
+  shape: 'activity-2',
 })
 
 // Deep blue-indigo surfaces, warm white words.
@@ -201,6 +201,8 @@ const note = (line: string): void => {
 }
 let drawAsks = 0
 let glowTimer: { cancel: () => void } | undefined
+let keeper: { cancel: () => void } | undefined
+let glowOn = false
 
 /** Sets the look (with message styling where the app takes it) and notes the answer. */
 async function setLook($: EngineInterface, why: string, style: ThemeStyle = STYLE): Promise<void> {
@@ -239,6 +241,25 @@ export const register: Register = on => {
 
     await setLook($, 'session start')
 
+    // The timekeeper: once a second, move the ship along its job.
+    glowTimer?.cancel()
+    keeper?.cancel()
+    keeper = $.clock.every(1000, async () => {
+      const a = await read($, activity)
+      const now = (await $.clock.now()) / 1000
+
+      if (a.phase === 'harvest' && a.answering === true && now >= a.since + 8) {
+        await update($, activity, () => ({ ...a, phase: 'deliver', since: now }))
+        await setLook($, 'glow', GLOW_STYLE)
+        glowOn = true
+      } else if (a.phase !== 'idle' && a.doneAt !== undefined && now >= Math.max(a.doneAt, a.since) + 10) {
+        await update($, activity, () => ({ phase: 'idle', since: now, ship: a.ship }))
+      } else if (a.phase === 'idle' && glowOn && now >= a.since + 10) {
+        glowOn = false
+        await setLook($, 'glow faded')
+      }
+    })
+
     return next(e)
   })
 
@@ -256,58 +277,35 @@ export const register: Register = on => {
 
   // A prompt goes in: the model's ship flies to the sun and reels in its energy.
   on('prompt.submit', async ($, e, next) => {
-    const done = await next(e)
-
     if (e.command === undefined && !e.text.trim().startsWith('/')) {
       const ship = shipFor(await $.session.model())
       const since = (await $.clock.now()) / 1000
       await update($, activity, () => ({ phase: 'harvest', since, ship }))
     }
 
-    return done
+    return next(e)
   })
 
-  // Claude starts thinking and writing: the ship delivers to the refinery, and the answer boxes glow.
+  // Claude starts thinking and writing: note it; the timekeeper sends the ship to the forge.
   on('turn.step', async function* ($, e, next) {
     if (e.agentId === undefined && e.index === 0) {
       const ship = shipFor(e.model)
       const now = (await $.clock.now()) / 1000
-      const last = await read($, activity)
-      // Let the ship spend at least 8 seconds at the sun before it goes to deliver.
-      const wait = last.phase === 'harvest' ? Math.max(0, last.since + 8 - now) : 0
-      const deliver = async (): Promise<void> => {
-        const current = await read($, activity)
-
-        if (current.phase !== 'idle') {
-          await update($, activity, () => ({ phase: 'deliver', since: now + wait, ship }))
-          glowTimer?.cancel()
-          await setLook($, 'glow', GLOW_STYLE)
-        }
-      }
-
-      if (wait > 0) {
-        $.clock.after(wait * 1000, deliver)
-      } else {
-        await deliver()
-      }
+      await update($, activity, a =>
+        a.phase === 'idle' ? { phase: 'harvest' as const, since: now, ship, answering: true } : { ...a, ship, answering: true, doneAt: undefined },
+      )
     }
 
     return yield* next(e)
   })
 
-  // The answer is done: the ship heads home, and the glow fades a little later.
+  // The answer is done: note when; the timekeeper sends the ship home a little after.
   on('turn.complete', async ($, e, next) => {
     const done = await next(e)
 
     if (e.agentId === undefined) {
-      // Keep the ship at work a little after the answer, so the delivery is seen even on quick replies.
-      $.clock.after(10000, async () => {
-        await update($, activity, a => ({ ...a, phase: 'idle' as const }))
-      })
-      glowTimer?.cancel()
-      glowTimer = $.clock.after(20000, async () => {
-        await setLook($, 'glow faded')
-      })
+      const now = (await $.clock.now()) / 1000
+      await update($, activity, a => (a.phase === 'idle' ? a : { ...a, doneAt: now }))
     }
 
     return done
@@ -375,20 +373,12 @@ export const register: Register = on => {
       return { text: `Visitors, one at a time:\n${lines.join('\n')}\n/space <name> brings one into view now; /space live goes back to the real schedule.` }
     }
     if (arg === 'ship') {
-      // Play the whole job now: harvest at the sun, then deliver to the refinery, then rest.
+      // Play the whole job now: harvest at the sun, then the forge, then home.
       const ship = shipFor(await $.session.model())
       const since = (await $.clock.now()) / 1000
-      await update($, activity, () => ({ phase: 'harvest', since, ship }))
-      $.clock.after(9000, async () => {
-        await update($, activity, () => ({ phase: 'deliver', since: since + 9, ship }))
-        await setLook($, 'ship preview', GLOW_STYLE)
-      })
-      $.clock.after(32000, async () => {
-        await update($, activity, a => ({ ...a, phase: 'idle' as const }))
-        await setLook($, 'ship preview over')
-      })
+      await update($, activity, () => ({ phase: 'harvest' as const, since, ship, answering: true, doneAt: since + 12 }))
 
-      return { text: `Your ${ship === 'capital' ? 'capital ship' : ship === 'fighter' ? 'red fighter' : ship === 'dart' ? 'dart' : 'scout'} is on its way to the sun: harvest for 9 s, then it delivers to the refinery for about 20 s.` }
+      return { text: 'The ship is on its way: about 8 s at the sun, then through the portal to the forge for about 12 s, then home.' }
     }
     if (arg === 'debug') {
       const surfaces = await $.session.surfaces()

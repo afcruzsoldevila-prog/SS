@@ -121,6 +121,33 @@ function forge(motion: Motion): string {
   )
 }
 
+/** A neon green portal: an upright pixel oval with a bright rim and a swirling inside. */
+function portalArt(motion: Motion): string {
+  const frame = (shift: number): string => {
+    const c = new Canvas()
+
+    c.paint(-8, -15, 8, 15, (x, y) => {
+      const d = Math.hypot((x + 0.5) / 7.5, (y + 0.5) / 14.5)
+
+      if (d > 1) {
+        return undefined
+      }
+      if (d > 0.84) {
+        return '#39ff88'
+      }
+      if (d > 0.72) {
+        return '#a8ffcf'
+      }
+
+      return (Math.floor(d * 6) + shift) % 2 === 0 ? '#0d5a3a' : '#1f8a5a'
+    })
+
+    return sprite(c, 0, 0, P)
+  }
+
+  return `<ellipse rx="52" ry="84" fill="#39ff88" opacity=".12"/>` + motion.frames([frame(0), frame(1)], 0.5)
+}
+
 /**
  * The work layers for a phase begun `t` seconds ago. Positions in scene units:
  * the sun's centre and the refinery's.
@@ -143,13 +170,26 @@ export function work(
   const loop = (name: string, body: string, seconds: number, start = 0, timing = 'linear'): string =>
     `animation:${motion.keyframes(name, body)} ${seconds}s ${timing} infinite;animation-delay:${(start - t).toFixed(2)}s`
 
+  // A portal at a spot, opening at `open` and closing at `close` seconds into the phase.
+  const portal = (name: string, at: [number, number], open: number, close: number): string => {
+    const total = close - open
+    const grow = (0.35 / total) * 100
+    const style = once(name, `0%{transform:scale(0)}${grow.toFixed(1)}%{transform:scale(1)}${(100 - grow).toFixed(1)}%{transform:scale(1)}100%{transform:scale(0)}`, total, open, 'linear')
+
+    return `<g transform="translate(${at[0]} ${at[1]})"><g style="transform-box:view-box;transform-origin:0 0;${style}">${portalArt(motion)}</g></g>`
+  }
+  // A ship shrinking into (or growing out of) a portal.
+  const through = (name: string, from: number, to: number, start: number, seconds: number): string =>
+    `transform-box:view-box;transform-origin:0 0;${once(name, `from{transform:scale(${from})}to{transform:scale(${to})}`, seconds, start, 'ease-in')}`
+
   // The halo that shows the ship is charged.
   const halo = (color: string): string =>
     `<g style="${loop('charge', '0%,100%{opacity:.35}50%{opacity:.9}', 0.8, 0, 'steps(2,end)')}"><circle r="46" fill="${color}" opacity=".18"/><circle r="28" fill="${color}" opacity=".3"/></g>`
 
   if (phase === 'harvest') {
     // Fly in from the left and park beside the sun while the sparkles stream in.
-    const arrive = once('ship-in', `from{transform:translate(${-300}px,${sy - 120}px)}to{transform:translate(${park[0]}px,${park[1]}px)}`, 1.6)
+    // It comes out of a portal by the sun.
+    const entry = portal('portal-in', park, 0, 1.6)
     const sparkles = Array.from({ length: 12 }, (_, i) => {
       const fly = loop(
         'sparkle',
@@ -193,19 +233,21 @@ export function work(
       back: flyer(showBack),
       front:
         `<g style="${stopSparkles}">${sparkles}</g>` +
-        `<g style="${parked}"><g style="${arrive}">${halo('#ffd38f')}${shipSprite(motion, ship)}</g></g>` +
+        entry +
+        `<g style="${parked}"><g transform="translate(${park[0]} ${park[1]})"><g style="${through('ship-out-sun', 0, 1, 0.3, 0.7)}">${halo('#ffd38f')}${shipSprite(motion, ship)}</g></g></g>` +
         flyer(showFront),
     }
   }
 
   // Deliver: race to the refinery, pour energy in, the refinery lights up and works.
-  const travel = once('ship-go', `from{transform:translate(${park[0]}px,${park[1]}px)}to{transform:translate(${dock[0]}px,${dock[1]}px)}`, 1.4, 0, 'cubic-bezier(.5,0,.3,1)')
+  // Into a portal by the sun, out of another at the forge.
+  const away = portal('portal-away', park, 0, 1.2) + portal('portal-here', dock, 0.7, 2.1)
   const pour = Array.from({ length: 10 }, (_, i) =>
     `<rect x="-3" y="-3" width="6" height="6" fill="${i % 2 === 0 ? '#bff6ff' : '#5fd8f0'}" opacity="0" style="${loop(
       'pour',
       `0%{transform:translate(${dock[0] - 40}px,${dock[1]}px);opacity:0}10%{opacity:1}100%{transform:translate(${px + 124}px,${py}px);opacity:.2}`,
       0.9,
-      1.4 + i * 0.09,
+      2 + i * 0.09,
       'steps(6,end)',
     )}"/>`,
   ).join('')
@@ -217,6 +259,8 @@ export function work(
     `<g transform="translate(${px} ${py})">${station}</g>` +
     pour +
     // Docked, the ship turns to face the refinery.
-    `<g style="${travel}">${halo('#5fd8f0')}<g transform="scale(-1 1)">${shipSprite(motion, ship)}</g></g>`
+    away +
+    `<g transform="translate(${park[0]} ${park[1]})"><g style="${through('ship-into', 1, 0, 0.2, 0.6)}">${shipSprite(motion, ship)}</g></g>` +
+    `<g transform="translate(${dock[0]} ${dock[1]})"><g style="${through('ship-from', 0, 1, 1.1, 0.7)}">${halo('#5fd8f0')}<g transform="scale(-1 1)">${shipSprite(motion, ship)}</g></g></g>`
   }
 }
