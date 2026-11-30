@@ -172,7 +172,8 @@ export function work(
 ): { back: string; front: string; defs: string } {
   const [sx, sy] = sun
   const [px, py] = plant
-  const park: [number, number] = [sx + 190, sy + 30]
+  // The ship parks below the sun, in the open space left of the conversation.
+  const park: [number, number] = [sx + 30, sy + 260]
   // The ship docks on the refinery's far (right) side, clear of the conversation.
   // Long ships dock closer, so their tails stay on screen.
   const reach = ship === 'capital' ? 130 : ship === 'fighter' ? 100 : ship === 'scout' ? 70 : 45
@@ -226,7 +227,7 @@ export function work(
     // Fly in from the left and park beside the sun while the sparkles stream in.
     // It comes out of a portal by the sun.
     const entry = portal('portal-in', park, 0, 1.6)
-    const sparkles = beamLine([sx, sy], [park[0] - 30, park[1]], '#ffd38f', '#fff3df') + chargeBar([park[0], park[1] - 70], 'HARVEST', '#ffd38f', 0.4, 3.6)
+    const sparkles = beamLine([sx, sy], [park[0], park[1] - 20], '#ffd38f', '#fff3df') + chargeBar([park[0], park[1] - 70], 'HARVEST', '#ffd38f', 0.4, 3.6)
     const stopSparkles = once('spark-stop', '0%,99%{opacity:1}100%{opacity:0}', 4, 0, 'linear')
     const parked = once('parked', '0%,99%{opacity:1}100%{opacity:0}', 4, 0, 'linear')
 
@@ -234,15 +235,15 @@ export function work(
     // behind again right to left higher up, and in front left to right. The ship faces its way
     // and shrinks with distance; behind the sun, the copy drawn under the sun shows instead.
     const stops: [number, number, number, number, number][] = [
-      [0, sx + 210, sy + 40, 1, -1],
-      [22, sx - 210, sy + 70, 1, -1],
-      [30, sx - 250, sy + 10, 0.75, 1],
-      [45, sx + 230, sy - 50, 0.5, 1],
-      [52, sx + 260, sy - 90, 0.45, -1],
-      [67, sx - 220, sy - 100, 0.45, -1],
-      [75, sx - 260, sy - 20, 0.75, 1],
-      [95, sx + 200, sy + 80, 1, 1],
-      [100, sx + 210, sy + 40, 1, -1],
+      [0, sx + 170, sy + 120, 1, -1],
+      [22, sx - 100, sy + 150, 1, -1],
+      [30, sx - 120, sy + 60, 0.75, 1],
+      [45, sx + 160, sy - 40, 0.5, 1],
+      [52, sx + 180, sy - 80, 0.45, -1],
+      [67, sx - 100, sy - 100, 0.45, -1],
+      [75, sx - 120, sy + 20, 0.75, 1],
+      [95, sx + 150, sy + 150, 1, 1],
+      [100, sx + 170, sy + 120, 1, -1],
     ]
     const path = motion.keyframes(
       'eight',
@@ -359,7 +360,7 @@ export function work(
   const atSun = `<g transform="translate(${park[0]} ${park[1]})"><g style="${grow('d-sun', 13.8, 18.4)}">${halo('#ffd38f')}${shipArt}</g></g>`
   const moreSparkles =
     `<g opacity="0" style="${window('d-sparks', 14.6, 18.2)}">` +
-    beamLine([sx, sy], [park[0] - 30, park[1]], '#ffd38f', '#fff3df') +
+    beamLine([sx, sy], [park[0], park[1] - 20], '#ffd38f', '#fff3df') +
     chargeBar([park[0], park[1] - 70], 'HARVEST', '#ffd38f', 14.6, 3.6, L) +
     `</g>`
 
