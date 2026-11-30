@@ -121,31 +121,40 @@ function forge(motion: Motion): string {
   )
 }
 
-/** A neon green portal: an upright pixel oval with a bright rim and a swirling inside. */
+/** A neon green portal: an upright pixel oval with a bright rim, a swirl of darker bands, small dark spots and pale bubbles. */
 function portalArt(motion: Motion): string {
+  const spots = [[-3, -8], [2, -4], [-4, 2], [3, 6], [0, 10], [-1, -1], [4, -10], [-5, 9]] as const
+  const bubbles = [[-5, -11], [5, -7], [-6, 5], [5, 10], [2, -12]] as const
   const frame = (shift: number): string => {
     const c = new Canvas()
 
     c.paint(-8, -15, 8, 15, (x, y) => {
-      const d = Math.hypot((x + 0.5) / 7.5, (y + 0.5) / 14.5)
+      const px = (x + 0.5) / 7.5
+      const py = (y + 0.5) / 14.5
+      const d = Math.hypot(px, py)
 
       if (d > 1) {
         return undefined
       }
-      if (d > 0.84) {
+      if (d > 0.86) {
         return '#39ff88'
       }
-      if (d > 0.72) {
-        return '#a8ffcf'
+      if (bubbles.some(([bx, by]) => bx === x && by === y + shift)) {
+        return '#f4ffd8'
       }
+      if (spots.some(([sx, sy]) => (sx === x || sx + 1 === x) && sy === y - shift)) {
+        return '#06301c'
+      }
+      // The swirl: bands that wind in toward the middle.
+      const band = Math.sin(Math.atan2(py, px) * 2 + d * 9 + shift * 1.6)
 
-      return (Math.floor(d * 6) + shift) % 2 === 0 ? '#0d5a3a' : '#1f8a5a'
+      return d < 0.18 ? '#a8ffcf' : band > 0.35 ? '#5fe08f' : band > -0.3 ? '#1f8a5a' : '#0d5a3a'
     })
 
     return sprite(c, 0, 0, P)
   }
 
-  return `<ellipse rx="52" ry="84" fill="#39ff88" opacity=".12"/>` + motion.frames([frame(0), frame(1)], 0.5)
+  return `<ellipse rx="52" ry="84" fill="#39ff88" opacity=".12"/>` + motion.frames([frame(0), frame(1), frame(2)], 0.9)
 }
 
 /**
