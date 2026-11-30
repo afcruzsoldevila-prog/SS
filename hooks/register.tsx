@@ -271,10 +271,25 @@ export const register: Register = on => {
   on('turn.step', async function* ($, e, next) {
     if (e.agentId === undefined && e.index === 0) {
       const ship = shipFor(e.model)
-      const since = (await $.clock.now()) / 1000
-      await update($, activity, () => ({ phase: 'deliver', since, ship }))
-      glowTimer?.cancel()
-      await setLook($, 'glow', GLOW_STYLE)
+      const now = (await $.clock.now()) / 1000
+      const last = await read($, activity)
+      // Let the ship spend at least 8 seconds at the sun before it goes to deliver.
+      const wait = last.phase === 'harvest' ? Math.max(0, last.since + 8 - now) : 0
+      const deliver = async (): Promise<void> => {
+        const current = await read($, activity)
+
+        if (current.phase !== 'idle') {
+          await update($, activity, () => ({ phase: 'deliver', since: now + wait, ship }))
+          glowTimer?.cancel()
+          await setLook($, 'glow', GLOW_STYLE)
+        }
+      }
+
+      if (wait > 0) {
+        $.clock.after(wait * 1000, deliver)
+      } else {
+        await deliver()
+      }
     }
 
     return yield* next(e)
@@ -285,9 +300,12 @@ export const register: Register = on => {
     const done = await next(e)
 
     if (e.agentId === undefined) {
-      await update($, activity, a => ({ ...a, phase: 'idle' as const }))
+      // Keep the ship at work a little after the answer, so the delivery is seen even on quick replies.
+      $.clock.after(10000, async () => {
+        await update($, activity, a => ({ ...a, phase: 'idle' as const }))
+      })
       glowTimer?.cancel()
-      glowTimer = $.clock.after(15000, async () => {
+      glowTimer = $.clock.after(20000, async () => {
         await setLook($, 'glow faded')
       })
     }

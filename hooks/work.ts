@@ -33,18 +33,92 @@ function shipSprite(motion: Motion, ship: ShipName): string {
   }
 }
 
-/** The refinery: a pixel station with solar wings, an intake and a tank that fills with light. */
-function refinery(lit: boolean): string {
-  const c = new Canvas()
+/**
+ * The orbital forge: a wheel station whose six spokes turn a frame at a time,
+ * a rim of window lights and beacons, a reactor core at the hub, an intake arm
+ * and antennas. Fed, its conduits light up along the spokes and the core blazes.
+ */
+function forge(motion: Motion): string {
+  const R = 22
+  const rim = new Canvas()
 
-  c.paint(-26, -3, -9, 3, (x, y) => (x % 3 === 0 ? '#2b2852' : y < 0 ? '#3d6fb8' : '#2a4f8c'))
-  c.paint(9, -3, 26, 3, (x, y) => (x % 3 === 0 ? '#2b2852' : y < 0 ? '#3d6fb8' : '#2a4f8c'))
-  c.paint(-9, -1, 9, 1, () => '#8a879f')
-  c.paint(-6, -8, 6, 8, (x, y) => (Math.abs(x + 0.5) + Math.abs(y + 0.5) > 11 ? undefined : y < -5 ? '#d4d0df' : '#a7a4ba'))
-  c.paint(-3, -5, 3, 5, (x, y) => (lit ? ((x + y) % 2 === 0 ? '#bff6ff' : '#5fd8f0') : '#1d2a44'))
-  c.paint(-2, -12, 2, -8, (x, y) => (y === -12 ? '#5fd8f0' : '#6d6a85'))
+  // The wheel's rim, three cells thick, with lit windows.
+  rim.paint(-R - 2, -R - 2, R + 2, R + 2, (x, y) => {
+    const d = Math.hypot(x + 0.5, y + 0.5)
 
-  return sprite(c, 0, 0, P)
+    if (d > R + 1 || d < R - 2) {
+      return undefined
+    }
+    const a = Math.atan2(y + 0.5, x + 0.5)
+    const window = d > R - 1 && d < R && Math.floor(((a + Math.PI) / (2 * Math.PI)) * 48) % 3 === 0
+
+    return window ? '#ffe9b0' : d > R ? '#6d6a85' : d < R - 1 ? '#47445e' : '#a7a4ba'
+  })
+  // The intake arm reaching right toward the ship, and two antennas.
+  rim.paint(R, -2, R + 9, 2, (x, y) => (x === R + 8 ? '#5fd8f0' : y === -2 ? '#c9c5d6' : '#8a879f'))
+  for (let y = -R - 9; y < -R; y++) {
+    rim.set(-3, y, '#b7aec9')
+    rim.set(4, y + 3, '#b7aec9')
+  }
+  rim.set(-4, -R - 9, '#d8d4e4')
+  rim.set(-2, -R - 9, '#d8d4e4')
+
+  // The hub.
+  const hub = new Canvas().paint(-6, -6, 6, 6, (x, y) => {
+    const d = Math.hypot(x + 0.5, y + 0.5)
+
+    return d > 6 ? undefined : d > 5 ? '#6d6a85' : d > 4 ? '#c9c5d6' : undefined
+  })
+
+  // Six spokes, turned 15 degrees each frame: the wheel repeats every 60.
+  const spokes = (turn: number, fed: boolean): string => {
+    const c = new Canvas()
+
+    for (let k = 0; k < 6; k++) {
+      const a = turn + (k * Math.PI) / 3
+
+      for (let r = 5; r < R - 1; r++) {
+        const x = Math.floor(r * Math.cos(a))
+        const y = Math.floor(r * Math.sin(a))
+        c.set(x, y, fed && r % 3 === 0 ? '#bff6ff' : '#8a879f')
+        c.set(x + (Math.abs(Math.sin(a)) > 0.7 ? 1 : 0), y + (Math.abs(Math.sin(a)) > 0.7 ? 0 : 1), fed ? '#5fd8f0' : '#5d5a78')
+      }
+    }
+
+    return sprite(c, 0, 0, P)
+  }
+  const turning = (fed: boolean): string =>
+    motion.frames([0, 1, 2, 3].map(f => spokes((f * Math.PI) / 12, fed)), 6)
+
+  // The reactor core, pulsing.
+  const core = (level: number): string => {
+    const c = new Canvas().paint(-4, -4, 4, 4, (x, y) => {
+      const d = Math.hypot(x + 0.5, y + 0.5)
+
+      return d > 4 ? undefined : d < 1.5 + level ? '#ffffff' : d < 2.5 + level ? '#bff6ff' : '#2f7fa8'
+    })
+
+    return sprite(c, 0, 0, P)
+  }
+
+  // Beacons on the rim, blinking in turn.
+  const beacon = (k: number): string => {
+    const c = new Canvas()
+    const a = (k * Math.PI) / 2 + Math.PI / 4
+    c.set(Math.floor((R + 1) * Math.cos(a)), Math.floor((R + 1) * Math.sin(a)), k % 2 === 0 ? '#ff5a4a' : '#5cc690')
+
+    return sprite(c, 0, 0, P)
+  }
+  const beacons = [0, 1, 2, 3].map(k => motion.frames([beacon(k), '', '', ''], 2.4, k * 0.6)).join('')
+
+  return (
+    `<circle r="${(R + 10) * P}" fill="#5fd8f0" opacity=".05"/>` +
+    // Idle: grey spokes and a dim core. Fed: lit conduits and a blazing core, swapping in and out.
+    motion.frames([turning(false) + motion.frames([core(0), core(0.5)], 2), turning(true) + motion.frames([core(1), core(2)], 0.6)], 2) +
+    sprite(rim, 0, 0, P) +
+    sprite(hub, 0, 0, P) +
+    beacons
+  )
 }
 
 /**
@@ -56,7 +130,7 @@ export function work(motion: Motion, phase: WorkPhase, t: number, ship: ShipName
   const [px, py] = plant
   const park: [number, number] = [sx + 190, sy + 30]
   // The ship docks on the refinery's far (right) side, clear of the conversation.
-  const dock: [number, number] = [px + 110, py - 30]
+  const dock: [number, number] = [px + 170, py]
   const once = (name: string, body: string, seconds: number, start = 0, timing = 'ease-out'): string =>
     `animation:${motion.keyframes(name, body)} ${seconds}s ${timing} 1 both;animation-delay:${(start - t).toFixed(2)}s`
   const loop = (name: string, body: string, seconds: number, start = 0, timing = 'linear'): string =>
@@ -96,16 +170,16 @@ export function work(motion: Motion, phase: WorkPhase, t: number, ship: ShipName
   const pour = Array.from({ length: 10 }, (_, i) =>
     `<rect x="-3" y="-3" width="6" height="6" fill="${i % 2 === 0 ? '#bff6ff' : '#5fd8f0'}" opacity="0" style="${loop(
       'pour',
-      `0%{transform:translate(${dock[0] - 30}px,${dock[1] + 10}px);opacity:0}10%{opacity:1}100%{transform:translate(${px}px,${py - 48}px);opacity:.2}`,
+      `0%{transform:translate(${dock[0] - 40}px,${dock[1]}px);opacity:0}10%{opacity:1}100%{transform:translate(${px + 124}px,${py}px);opacity:.2}`,
       0.9,
       1.4 + i * 0.09,
       'steps(6,end)',
     )}"/>`,
   ).join('')
-  const station = motion.frames([refinery(false), refinery(true)], 1)
+  const station = forge(motion)
 
   return (
-    `<g transform="translate(${px} ${py})"><circle r="70" fill="#5fd8f0" opacity=".08"/>${station}</g>` +
+    `<g transform="translate(${px} ${py})">${station}</g>` +
     pour +
     // Docked, the ship turns to face the refinery.
     `<g style="${travel}">${halo('#5fd8f0')}<g transform="scale(-1 1)">${shipSprite(motion, ship)}</g></g>`
