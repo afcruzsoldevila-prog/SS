@@ -89,7 +89,7 @@ const MOON_DUST = [
 const STYLE: ThemeStyle = {
   Text: { fontFamily: ['mono'], fontSize: 14, lineHeight: 22 },
   Heading: { fontFamily: ['mono'], fontWeight: 'bold', letterSpacing: 2 },
-  // Your messages: retro red with small pixel craters, a typewriter-style font, lit by the sun's orange.
+  // Your messages: retro red with small pixel craters, a typewriter-style font, with the same purple shadow as Claude's boxes.
   UserMessage: {
     backgroundColor: '#8e2b25',
     color: '#fbeee0',
@@ -98,7 +98,7 @@ const STYLE: ThemeStyle = {
     letterSpacing: 0.5,
     radius: 0,
     padding: 14,
-    shadow: { x: 5, y: 5, blur: 0, color: '#f5a55a' },
+    shadow: { x: 5, y: 5, blur: 0, color: '#2f2a7a' },
     fill: { vector: { viewBox: 48, size: [48, 48], repeat: true, paths: MOON_DUST } },
   },
   AssistantMessage: {
