@@ -159,7 +159,7 @@ export function work(
   ship: ShipName,
   sun: [number, number],
   plant: [number, number],
-): { back: string; front: string } {
+): { back: string; front: string; defs: string } {
   const [sx, sy] = sun
   const [px, py] = plant
   const park: [number, number] = [sx + 190, sy + 30]
@@ -170,13 +170,18 @@ export function work(
   const loop = (name: string, body: string, seconds: number, start = 0, timing = 'linear'): string =>
     `animation:${motion.keyframes(name, body)} ${seconds}s ${timing} infinite;animation-delay:${(start - t).toFixed(2)}s`
 
+  // The ship and the portal are drawn once, as shared pieces, and reused wherever they show.
+  const defs = `<g id="jobShip">${shipSprite(motion, ship)}</g><g id="jobPortal">${portalArt(motion)}</g>`
+  const SHIP = '<use href="#jobShip"/>'
+  const PORTAL = '<use href="#jobPortal"/>'
+
   // A portal at a spot, opening at `open` and closing at `close` seconds into the phase.
   const portal = (name: string, at: [number, number], open: number, close: number): string => {
     const total = close - open
     const grow = (0.35 / total) * 100
     const style = once(name, `0%{transform:scale(0)}${grow.toFixed(1)}%{transform:scale(1)}${(100 - grow).toFixed(1)}%{transform:scale(1)}100%{transform:scale(0)}`, total, open, 'linear')
 
-    return `<g transform="translate(${at[0]} ${at[1]})"><g style="transform-box:view-box;transform-origin:0 0;${style}">${portalArt(motion)}</g></g>`
+    return `<g transform="translate(${at[0]} ${at[1]})"><g style="transform-box:view-box;transform-origin:0 0;${style}">${PORTAL}</g></g>`
   }
   // A ship shrinking into (or growing out of) a portal.
   const through = (name: string, from: number, to: number, start: number, seconds: number): string =>
@@ -227,40 +232,136 @@ export function work(
     const showBack = `animation:${motion.keyframes('eight-back', '0%{opacity:0}30%{opacity:1}75%{opacity:0}100%{opacity:0}')} 7s steps(1,end) infinite;animation-delay:${(4 - t).toFixed(2)}s`
     const notYet = once('flying', '0%,99%{opacity:0}100%{opacity:1}', 4, 0, 'linear')
     const flyer = (show: string): string =>
-      `<g opacity="0" style="${notYet}"><g style="${show}"><g style="${flight}">${halo('#ffd38f')}${shipSprite(motion, ship)}</g></g></g>`
+      `<g opacity="0" style="${notYet}"><g style="${show}"><g style="${flight}">${halo('#ffd38f')}${SHIP}</g></g></g>`
 
     return {
+      defs,
       back: flyer(showBack),
       front:
         `<g style="${stopSparkles}">${sparkles}</g>` +
         entry +
-        `<g style="${parked}"><g transform="translate(${park[0]} ${park[1]})"><g style="${through('ship-out-sun', 0, 1, 0.3, 0.7)}">${halo('#ffd38f')}${shipSprite(motion, ship)}</g></g></g>` +
+        `<g style="${parked}"><g transform="translate(${park[0]} ${park[1]})"><g style="${through('ship-out-sun', 0, 1, 0.3, 0.7)}">${halo('#ffd38f')}${SHIP}</g></g></g>` +
         flyer(showFront),
     }
   }
 
-  // Deliver: race to the refinery, pour energy in, the refinery lights up and works.
-  // Into a portal by the sun, out of another at the forge.
-  const away = portal('portal-away', park, 0, 1.2) + portal('portal-here', dock, 0.7, 2.1)
+  // Deliver, as a 20-second routine that repeats while Claude answers: portal in at
+  // the forge and feed it (the forge beams light to the conversation), portal out to
+  // hunt asteroids below the sun, portal back to the sun for more sparkles, repeat.
+  const L = 20
+  const pc = (sec: number): string => `${((sec / L) * 100).toFixed(2)}%`
+  const cycle = (name: string, body: string, timing = 'linear'): string =>
+    `animation:${motion.keyframes(name, body)} ${L}s ${timing} infinite;animation-delay:${(-t).toFixed(2)}s`
+  const window = (name: string, on: number, off: number): string =>
+    cycle(name, `0%{opacity:0}${pc(on)}{opacity:1}${pc(off)}{opacity:0}100%{opacity:0}`, 'steps(1,end)')
+  const grow = (name: string, inAt: number, outAt: number): string =>
+    `transform-box:view-box;transform-origin:0 0;` +
+    cycle(name, `0%{transform:scale(0)}${pc(inAt)}{transform:scale(0)}${pc(inAt + 0.6)}{transform:scale(1)}${pc(outAt)}{transform:scale(1)}${pc(outAt + 0.6)}{transform:scale(0)}100%{transform:scale(0)}`)
+  const gate = (name: string, at: [number, number], open: number, close: number): string =>
+    `<g transform="translate(${at[0]} ${at[1]})"><g style="transform-box:view-box;transform-origin:0 0;${cycle(
+      name,
+      `0%{transform:scale(0)}${pc(open)}{transform:scale(0)}${pc(open + 0.35)}{transform:scale(1)}${pc(close - 0.35)}{transform:scale(1)}${pc(close)}{transform:scale(0)}100%{transform:scale(0)}`,
+    )}">${PORTAL}</g></g>`
+
+  const shipArt = SHIP
+  const station = forge(motion)
+  const huntStart: [number, number] = [140, 500]
+  const huntEnd: [number, number] = [120, 700]
+  const rockA: [number, number] = [430, 770]
+  const rockB: [number, number] = [80, 880]
+
+  // At the forge, 0 to 5.6 s: feeding, with energy dripping in and a beam to the conversation.
+  const atForge =
+    `<g transform="translate(${dock[0]} ${dock[1]})"><g style="${grow('d-forge', 0.3, 5)}">${halo('#5fd8f0')}<g transform="scale(-1 1)">${shipArt}</g></g></g>`
   const pour = Array.from({ length: 10 }, (_, i) =>
     `<rect x="-3" y="-3" width="6" height="6" fill="${i % 2 === 0 ? '#bff6ff' : '#5fd8f0'}" opacity="0" style="${loop(
       'pour',
       `0%{transform:translate(${dock[0] - 40}px,${dock[1]}px);opacity:0}10%{opacity:1}100%{transform:translate(${px + 124}px,${py}px);opacity:.2}`,
       0.9,
-      2 + i * 0.09,
+      i * 0.09,
       'steps(6,end)',
     )}"/>`,
   ).join('')
-  const station = forge(motion)
+  const beamCells = new Canvas()
+  for (let x = 0; x < 70; x++) {
+    beamCells.set(-x - 30, Math.round(x * 0.12), x % 4 === 0 ? '#ffffff' : '#5fd8f0')
+    beamCells.set(-x - 30, Math.round(x * 0.12) + 1, '#5fd8f088')
+  }
+  const beam =
+    `<g opacity="0" style="${window('d-beam', 1.2, 5)}"><g transform="translate(${px} ${py})">` +
+    `<g style="${loop('beam-pulse', '0%,100%{opacity:.55}50%{opacity:1}', 0.8, 0, 'steps(2,end)')}">${sprite(beamCells, 0, 0, P)}</g></g></g>`
+
+  // Hunting, 6.2 to 13.2 s: across the open space below the sun, two shots, two bursts.
+  const hunt = cycle(
+    'd-hunt',
+    `0%{transform:translate(${huntStart[0]}px,${huntStart[1]}px)}${pc(6.8)}{transform:translate(${huntStart[0]}px,${huntStart[1]}px)}` +
+      `${pc(9)}{transform:translate(380px,640px)}${pc(9.1)}{transform:translate(380px,640px) scale(-1,1)}` +
+      `${pc(11)}{transform:translate(180px,820px) scale(-1,1)}${pc(12.6)}{transform:translate(${huntEnd[0]}px,${huntEnd[1]}px) scale(-1,1)}100%{transform:translate(${huntEnd[0]}px,${huntEnd[1]}px) scale(-1,1)}`,
+    'ease-in-out',
+  )
+  const hunter = `<g style="${hunt}"><g style="${grow('d-hunter', 6.2, 12.6)}">${shipArt}</g></g>`
+  const laser = (name: string, from: [number, number], to: [number, number], at: number): string =>
+    `<line x1="${from[0]}" y1="${from[1]}" x2="${to[0]}" y2="${to[1]}" stroke="#ff5a7a" stroke-width="4" opacity="0" style="${window(name, at, at + 0.3)}"/>`
+  const rock = (at: [number, number], seed: number): string => {
+    const c = new Canvas().paint(-4, -4, 4, 4, (x, y) => (Math.hypot(x + 0.5, y + 0.5) + ((x * 7 + y * 3 + seed) % 3) * 0.3 < 4 ? ((x + y) % 3 === 0 ? '#5f5a8a' : '#3e3a66') : undefined))
+
+    return sprite(c, at[0], at[1], P)
+  }
+  const burst = (name: string, at: [number, number], hitAt: number): string =>
+    [0, 1, 2, 3, 4, 5].map(k => {
+      const a = (k / 6) * 2 * Math.PI
+      const dx = Math.round(Math.cos(a) * 40)
+      const dy = Math.round(Math.sin(a) * 40)
+
+      return `<rect x="${at[0] - 4}" y="${at[1] - 4}" width="8" height="8" fill="${k % 2 === 0 ? '#ffd38f' : '#ec6a45'}" opacity="0" style="${cycle(
+        `${name}${k}`,
+        `0%{opacity:0;transform:translate(0,0)}${pc(hitAt)}{opacity:1;transform:translate(0,0)}${pc(hitAt + 1)}{opacity:0;transform:translate(${dx}px,${dy}px)}100%{opacity:0}`,
+        'steps(5,end)',
+      )}"/>`
+    }).join('')
+  const targets =
+    `<g style="${window('d-rockA', 0, 9)}">${rock(rockA, 1)}</g>` +
+    `<g style="${window('d-rockB', 0, 11.2)}">${rock(rockB, 2)}</g>` +
+    laser('d-laserA', [400, 650], rockA, 8.7) +
+    laser('d-laserB', [170, 830], rockB, 10.9) +
+    burst('d-burstA', rockA, 9) +
+    burst('d-burstB', rockB, 11.2)
+
+  // Back at the sun, 14 to 18.4 s, reeling in more sparkles.
+  const atSun = `<g transform="translate(${park[0]} ${park[1]})"><g style="${grow('d-sun', 13.8, 18.4)}">${halo('#ffd38f')}${shipArt}</g></g>`
+  const moreSparkles =
+    `<g opacity="0" style="${window('d-sparks', 14.6, 18.2)}">` +
+    Array.from({ length: 10 }, (_, i) =>
+      `<rect x="-4" y="${-4 + ((i * 7) % 5) * 4 - 8}" width="8" height="8" fill="${i % 3 === 0 ? '#ffffff' : '#ffd38f'}" style="${loop(
+        'sparkle',
+        `0%{transform:translate(${sx}px,${sy}px);opacity:0}15%{opacity:1}100%{transform:translate(${park[0] - 40}px,${park[1]}px);opacity:.9}`,
+        1.1,
+        i * 0.09,
+        'steps(8,end)',
+      )}"/>`,
+    ).join('') +
+    `</g>`
+
+  const gates =
+    gate('g-dock-in', dock, 0, 1.2) +
+    gate('g-dock-out', dock, 4.8, 6) +
+    gate('g-hunt-in', huntStart, 5.8, 7) +
+    gate('g-hunt-out', huntEnd, 12.2, 13.6) +
+    gate('g-sun-in', park, 13.4, 14.6) +
+    gate('g-sun-out', park, 18, 19.4)
 
   return {
+    defs,
     back: '',
     front:
-    `<g transform="translate(${px} ${py})">${station}</g>` +
-    pour +
-    // Docked, the ship turns to face the refinery.
-    away +
-    `<g transform="translate(${park[0]} ${park[1]})"><g style="${through('ship-into', 1, 0, 0.2, 0.6)}">${shipSprite(motion, ship)}</g></g>` +
-    `<g transform="translate(${dock[0]} ${dock[1]})"><g style="${through('ship-from', 0, 1, 1.1, 0.7)}">${halo('#5fd8f0')}<g transform="scale(-1 1)">${shipSprite(motion, ship)}</g></g></g>`
+      `<g transform="translate(${px} ${py})">${station}</g>` +
+      beam +
+      `<g opacity="0" style="${window('d-pour', 1, 5)}">${pour}</g>` +
+      targets +
+      gates +
+      atForge +
+      hunter +
+      atSun +
+      moreSparkles,
   }
 }

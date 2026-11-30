@@ -158,8 +158,8 @@ export function buildScene(
     return motion.visit(`v-${name}`, inner, v.cycle, v.start, v.duration, [v.from[0], v.from[1]], [v.to[0], v.to[1]])
   }
 
-  const far = starTile(motion, 'farStars', 11, 150, 0, ['#8c84bd', '#6e6a9a', '#cfc8ff'])
-  const mid = starTile(motion, 'midStars', 23, 90, 0.15, ['#fff3df', '#cfc8ff', '#f3dcb5'])
+  const far = starTile(motion, 'farStars', 11, 120, 0, ['#8c84bd', '#6e6a9a', '#cfc8ff'])
+  const mid = starTile(motion, 'midStars', 23, 70, 0.15, ['#fff3df', '#cfc8ff', '#f3dcb5'])
   const near = starTile(motion, 'nearStars', 37, 30, 0.5, ['#ffffff', '#fff3df'])
   const random = seeded(71)
   const rocks = Array.from({ length: 7 }, (_, i) => {
@@ -172,7 +172,7 @@ export function buildScene(
   const jobLayers = job === undefined ? undefined : work(motion, job.phase, seconds - job.since, job.ship, [SUN[0], SUN[1]], [1320, 450])
 
   const body =
-    `<defs>${ALIEN_DEFS}</defs>` +
+    `<defs>${ALIEN_DEFS}${jobLayers?.defs ?? ''}</defs>` +
     `<rect width="${W}" height="${H}" fill="#06061c"/>` +
     `<g class="upos">${sunGlow(motion, u, SUN[0], SUN[1])}</g>` +
     drifting(motion, 'farTile', `<g id="farTile">${nebulae()}${far}</g>`, 1800) +

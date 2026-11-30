@@ -135,6 +135,12 @@ const GLOW_STYLE: ThemeStyle = {
   },
 }
 
+// The glow's dim beat, for a slow blink while the forge feeds the answer.
+const GLOW_SOFT: ThemeStyle = {
+  ...GLOW_STYLE,
+  AssistantMessage: { ...(GLOW_STYLE.AssistantMessage as object), borderColor: '#2f7fa8', shadow: { x: 0, y: 0, blur: 8, color: '#5fd8f044' } },
+}
+
 const LOOK: ThemeSetArgs = {
   backdrop: { scene: SCENE, glass: { blur: 14, tint: '#0a0a24', opacity: 0.5 } },
   overrideColorScheme: 'dark',
@@ -203,6 +209,7 @@ let drawAsks = 0
 let glowTimer: { cancel: () => void } | undefined
 let keeper: { cancel: () => void } | undefined
 let glowOn = false
+let blinkBright = true
 
 /** Sets the look (with message styling where the app takes it) and notes the answer. */
 async function setLook($: EngineInterface, why: string, style: ThemeStyle = STYLE): Promise<void> {
@@ -254,6 +261,10 @@ export const register: Register = on => {
         glowOn = true
       } else if (a.phase !== 'idle' && a.doneAt !== undefined && now >= Math.max(a.doneAt, a.since) + 10) {
         await update($, activity, () => ({ phase: 'idle', since: now, ship: a.ship }))
+      } else if (a.phase === 'deliver' && Math.floor(now) % 4 === 0) {
+        // A slow blink: bright for two seconds, dim for two.
+        blinkBright = !blinkBright
+        await setLook($, 'glow blink', blinkBright ? GLOW_STYLE : GLOW_SOFT)
       } else if (a.phase === 'idle' && glowOn && now >= a.since + 10) {
         glowOn = false
         await setLook($, 'glow faded')
