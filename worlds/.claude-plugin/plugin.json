@@ -1,6 +1,7 @@
 {
   "name": "worlds",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A different world behind every session: neon cyberpunk, a calm ocean, a desert of mirages, New York, a medieval kingdom, a samurai and his demon and more, shuffled so none repeats until you've seen them all.",
+  "author": { "name": "afcruzsoldevila-prog" },
   "types": "./types/index.d.ts"
 }
