@@ -286,21 +286,10 @@ export const register: Register = on => {
         ].join('\n'),
       }
     }
-    if (arg === 'ground') {
-      const set = await $.theme.set({ ...LOOK, backdrop: { color: '#b3261e' } })
-
-      return { text: set.isDrawn ? 'Showing a plain red background (no animation). /space full goes back.' : `The app says it can't draw it: ${set.reason}` }
-    }
     if (arg === 'full') {
       await setLook($, '/space full')
-      await update($, preview, p => ({ ...p, simple: false }))
 
       return { text: `Back to the full scene. ${log[log.length - 1] ?? ''}` }
-    }
-    if (arg === 'test' || arg === 'full') {
-      await update($, preview, p => ({ ...p, simple: arg === 'test' }))
-
-      return { text: arg === 'test' ? 'Showing a simple test scene: a big orange circle on blue. /space full goes back.' : 'Back to the full scene.' }
     }
     if (arg === 'live') {
       await update($, preview, p => ({ ...p, shift: 0 }))
@@ -336,15 +325,6 @@ export const register: Register = on => {
 
     const { Svg } = $.ui.resolve(e)
 
-    if ((await read($, preview)).simple === true) {
-      return (
-        <Svg
-          source={'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice"><rect width="160" height="100" fill="#1b2a8a"/><circle cx="40" cy="30" r="18" fill="#f5a55a"/></svg>'}
-          alt="A test scene: an orange circle on blue"
-          isInteractive
-        />
-      )
-    }
     const live = await read($, usage)
     const shown = await read($, preview)
     const percent = shown.percent ?? live.percent

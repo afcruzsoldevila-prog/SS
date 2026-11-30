@@ -16,7 +16,7 @@ import { sun, sunGlow } from './sun.js'
 const W = 1600
 const H = 1000
 const P = 4
-const SUN = [320, 264] as const
+const SUN = [540, 300] as const
 const EARTH = [1320, 776] as const
 
 /**
@@ -177,7 +177,7 @@ export function buildScene(usage: number, seconds: number, label: string): strin
   const style =
     `<style>${motion.css()}` +
     // On a tall screen, bring the sun and Earth in toward the middle.
-    `@media (max-aspect-ratio: 1/1){.upos{transform:translate(452px,-40px)}.epos{transform:translate(-472px,-20px)}}` +
+    `@media (max-aspect-ratio: 1/1){.upos{transform:translate(232px,-76px)}.epos{transform:translate(-472px,-20px)}}` +
     `</style>`
 
   return (
