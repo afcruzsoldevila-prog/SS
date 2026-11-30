@@ -22,23 +22,24 @@ const EARTH = [1320, 776] as const
 /**
  * When each visitor crosses: seconds into its own repeating cycle, and from where
  * to where. The starts are chosen so that, over the whole 40-hour round of all
- * the cycles, no more than two visitors are ever on screen at once.
+ * the cycles, two visitors at most are on screen at once,
+ * save about six minutes in twenty hours with three.
  */
 export const VISITORS = {
-  planet: { cycle: 2400, start: 0, duration: 540, from: [1900, 200], to: [-300, 168] },
-  andromeda: { cycle: 2400, start: 600, duration: 540, from: [-320, 560], to: [1920, 480] },
-  blackhole: { cycle: 2400, start: 1200, duration: 540, from: [1800, 500], to: [-200, 580] },
-  spiral: { cycle: 2400, start: 1800, duration: 540, from: [-160, 420], to: [1760, 360] },
-  comet: { cycle: 1200, start: 300, duration: 32, from: [640, -80], to: [1720, 300] },
-  capital: { cycle: 4800, start: 3620, duration: 420, from: [-260, 128], to: [1860, 128] },
-  fighter: { cycle: 7200, start: 660, duration: 80, from: [1120, 1120], to: [1120, -160] },
-  whale: { cycle: 7200, start: 5400, duration: 300, from: [1900, 460], to: [-320, 520] },
-  jellyfish: { cycle: 4800, start: 1440, duration: 240, from: [760, 1080], to: [820, -120] },
-  banana: { cycle: 4800, start: 1980, duration: 80, from: [-100, 140], to: [1700, 520] },
-  teapot: { cycle: 9600, start: 8880, duration: 120, from: [1700, 640], to: [-100, 560] },
-  voyager: { cycle: 9600, start: 7380, duration: 420, from: [-160, 560], to: [1760, 520] },
+  planet: { cycle: 1600, start: 0, duration: 360, from: [1900, 200], to: [-300, 168] },
+  andromeda: { cycle: 1600, start: 400, duration: 360, from: [-320, 560], to: [1920, 480] },
+  blackhole: { cycle: 1600, start: 800, duration: 360, from: [1800, 500], to: [-200, 580] },
+  spiral: { cycle: 1600, start: 1200, duration: 360, from: [-160, 420], to: [1760, 360] },
+  comet: { cycle: 800, start: 200, duration: 32, from: [640, -80], to: [1720, 300] },
+  capital: { cycle: 2400, start: 840, duration: 420, from: [-260, 128], to: [1860, 128] },
+  fighter: { cycle: 3600, start: 2580, duration: 80, from: [1120, 1120], to: [1120, -160] },
+  whale: { cycle: 3600, start: 120, duration: 300, from: [1900, 460], to: [-320, 520] },
+  jellyfish: { cycle: 2400, start: 540, duration: 240, from: [760, 1080], to: [820, -120] },
+  banana: { cycle: 2400, start: 2080, duration: 80, from: [-100, 140], to: [1700, 520] },
+  teapot: { cycle: 4800, start: 400, duration: 120, from: [1700, 640], to: [-100, 560] },
+  voyager: { cycle: 4800, start: 3940, duration: 420, from: [-160, 560], to: [1760, 520] },
   // The alien's show: it swoops in from `from` and stops at `to` for a few seconds.
-  alien: { cycle: 12000, start: 3420, duration: 12, from: [1960, 180], to: [1060, 440] },
+  alien: { cycle: 6000, start: 4920, duration: 12, from: [1960, 180], to: [1060, 440] },
 } as const satisfies Record<string, { cycle: number; start: number; duration: number; from: readonly [number, number]; to: readonly [number, number] }>
 
 export type VisitorName = keyof typeof VISITORS

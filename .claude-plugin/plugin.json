@@ -1,6 +1,6 @@
 {
   "name": "deep-space",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "description": "A pixel-art deep-space backdrop: a faceted sun in a Dyson sphere that grows with your weekly usage, Earth and the Moon, and rare visitors from ringed planets and ships to a space whale, a banana and a very rare alien.",
   "types": "./types/index.d.ts"
 }
