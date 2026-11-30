@@ -1,4 +1,5 @@
 import type { World } from '../world.js'
+import { lightning } from './lightning.js'
 import { hands } from './hands.js'
 import { quantum } from './quantum.js'
 import { volcano } from './volcano.js'
@@ -11,4 +12,4 @@ import { newyork } from './newyork.js'
 import { ocean } from './ocean.js'
 
 /** Every world in the shuffle. */
-export const WORLDS: readonly World[] = [cyberpunk, ocean, desert, newyork, medieval, samurai, ride, volcano, quantum, hands]
+export const WORLDS: readonly World[] = [cyberpunk, ocean, desert, newyork, medieval, samurai, ride, volcano, quantum, hands, lightning]
