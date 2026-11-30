@@ -211,8 +211,34 @@ let keeper: { cancel: () => void } | undefined
 let glowOn = false
 let blinkBright = true
 
+// Night mode: from 1:00 to 7:00 local time, a plain still background and nothing moving.
+const NIGHT_FROM = 1
+const NIGHT_TO = 7
+const isNight = (ms: number): boolean => {
+  const hour = new Date(ms).getHours()
+
+  return hour >= NIGHT_FROM && hour < NIGHT_TO
+}
+let night = false
+let nightOverride: boolean | undefined
+
+/** Sets the plain night look: still indigo, the same colors and message boxes, no scene, no glow. */
+async function setNight($: EngineInterface, why: string): Promise<void> {
+  try {
+    await $.theme.set({ colors: LOOK.colors, overrideColorScheme: 'dark', backdrop: { color: '#0a0a24' }, style: STYLE })
+  } catch {
+    await $.theme.set({ colors: LOOK.colors, overrideColorScheme: 'dark', backdrop: { color: '#0a0a24' } })
+  }
+  note(`night look set (${why})`)
+}
+
 /** Sets the look (with message styling where the app takes it) and notes the answer. */
 async function setLook($: EngineInterface, why: string, style: ThemeStyle = STYLE): Promise<void> {
+  if (night) {
+    await setNight($, why)
+
+    return
+  }
   try {
     const set = await $.theme.set({ ...LOOK, style })
     note(`set (${why}): ${set.isDrawn ? `drawn, request ${set.requestId}` : `not drawn: ${set.reason}`}`)
@@ -238,7 +264,7 @@ export const register: Register = on => {
     await $.command.register({
       name: 'space',
       description: 'Bring a visitor into view now (/space fighter), list them (/space), or /space live',
-      argumentHint: '[planet | andromeda | blackhole | spiral | comet | capital | fighter | whale | jellyfish | banana | teapot | voyager | alien | ship | mercury | venus | mars | jupiter | uranus | neptune | debug | live]',
+      argumentHint: '[planet | andromeda | blackhole | spiral | comet | capital | fighter | whale | jellyfish | banana | teapot | voyager | alien | ship | mercury | venus | mars | jupiter | uranus | neptune | night | day | auto | debug | live]',
     })
     await $.command.register({
       name: 'sun',
@@ -246,12 +272,24 @@ export const register: Register = on => {
       argumentHint: '[0-100 | live]',
     })
 
+    night = nightOverride ?? isNight(await $.clock.now())
     await setLook($, 'session start')
 
     // The timekeeper: once a second, move the ship along its job.
     glowTimer?.cancel()
     keeper?.cancel()
     keeper = $.clock.every(1000, async () => {
+      const nowMs = await $.clock.now()
+      const shouldBeNight = nightOverride ?? isNight(nowMs)
+
+      if (shouldBeNight !== night) {
+        night = shouldBeNight
+        await update($, activity, x => ({ ...x, phase: 'idle' as const }))
+        await setLook($, night ? 'night begins' : 'morning')
+      }
+      if (night) {
+        return
+      }
       const a = await read($, activity)
       const now = (await $.clock.now()) / 1000
 
@@ -288,7 +326,7 @@ export const register: Register = on => {
 
   // A prompt goes in: the model's ship flies to the sun and reels in its energy.
   on('prompt.submit', async ($, e, next) => {
-    if (e.command === undefined && !e.text.trim().startsWith('/')) {
+    if (!night && e.command === undefined && !e.text.trim().startsWith('/')) {
       const ship = shipFor(await $.session.model())
       const since = (await $.clock.now()) / 1000
       await update($, activity, () => ({ phase: 'harvest', since, ship }))
@@ -299,7 +337,7 @@ export const register: Register = on => {
 
   // Claude starts thinking and writing: note it; the timekeeper sends the ship to the forge.
   on('turn.step', async function* ($, e, next) {
-    if (e.agentId === undefined && e.index === 0) {
+    if (!night && e.agentId === undefined && e.index === 0) {
       const ship = shipFor(e.model)
       const now = (await $.clock.now()) / 1000
       await update($, activity, a =>
@@ -391,6 +429,14 @@ export const register: Register = on => {
 
       return { text: 'The ship is on its way: about 8 s at the sun, then through the portal to the forge for about 12 s, then home.' }
     }
+    if (arg === 'night' || arg === 'day' || arg === 'auto') {
+      nightOverride = arg === 'auto' ? undefined : arg === 'night'
+      night = nightOverride ?? isNight(await $.clock.now())
+      await update($, activity, x => ({ ...x, phase: 'idle' as const }))
+      await setLook($, `/space ${arg}`)
+
+      return { text: arg === 'auto' ? `Night mode follows the clock again (plain from ${NIGHT_FROM}:00 to ${NIGHT_TO}:00); it is ${night ? 'on' : 'off'} now.` : `Night mode ${night ? 'on: plain and still' : 'off: the full scene'} for this session. /space auto goes back to the clock.` }
+    }
     if (arg === 'debug') {
       const surfaces = await $.session.surfaces()
       await setLook($, '/space debug')
@@ -438,6 +484,10 @@ export const register: Register = on => {
       return next(e)
     }
     if (e.surface !== 'desktop' && e.surface !== 'mobile') {
+      return next(e)
+    }
+
+    if (night) {
       return next(e)
     }
 
