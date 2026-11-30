@@ -295,6 +295,7 @@ export const medieval: World = {
   blurb: 'A storybook kingdom at dawn: a knight with his sword, castles and pennants, blue mountains, a dragon flying off with a crown.',
   alt: 'A storybook kingdom at dawn in soft pure colors: blue mountains, a waterfall, castles with waving pennants, green hills, and a knight in a red cape raising his sword, while a little dragon flies by carrying a crown.',
   scheme: 'light',
+  focus: 330,
   colors: theme,
   problems,
   style: STYLE,

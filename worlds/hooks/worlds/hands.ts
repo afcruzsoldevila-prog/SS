@@ -320,6 +320,7 @@ export const hands: World = {
   blurb: "Deep cyan, and hands that come in from the edges to wave, point and drum; cat paws bat at yarn and push a cup off the ledge.",
   alt: "A calm deep-cyan background where a man's hands come in from the edges of the screen to wave, point, give a thumbs up, make a peace sign and drum their fingers, while cat paws bat at a dangling ball of yarn, knead, and slowly push a coffee cup off a ledge.",
   scheme: 'dark',
+  focus: 430,
   colors: theme,
   problems,
   style: STYLE,

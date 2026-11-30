@@ -399,6 +399,7 @@ export const newyork: World = {
   blurb: 'Pixel-art New York at dusk: the Big Apple flies loops on little wings, taxis cross the bridge, a rat runs off with a pizza slice.',
   alt: 'Pixel-art New York at dusk across the river: a skyline with windows lighting up, a suspension bridge with taxis, a ferry and an elevated train, pigeons on a rooftop ledge with a water tower, and a smiling red apple flying loops on little wings.',
   scheme: 'dark',
+  focus: 1000,
   colors: theme,
   problems,
   style: STYLE,

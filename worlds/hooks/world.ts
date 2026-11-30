@@ -19,6 +19,8 @@ export type World = {
   style: ThemeStyle
   sound?: ThemeSound
   glass?: ThemeBackdropGlass
+  /** Where the scene's main subject is, across its 1600 width: phones, which show a narrow strip, center on it. Absent, the middle. */
+  focus?: number
   /** Whether the scene answers prompts, tool calls and finished answers (it is redrawn on each). */
   reacts?: boolean
   /** The whole scene as SVG, every motion phased from `seconds`; `pulse` for scenes that react. */
@@ -53,4 +55,15 @@ export const r = (value: number, places = 1): number => Math.round(value * 10 **
 /** Seconds since a pulse, or a large number when there was none. */
 export function since(pulse: Pulse, seconds: number): number {
   return pulse.kind === 'idle' ? 1e6 : Math.max(0, seconds - pulse.at)
+}
+
+/**
+ * The scene for a phone: a tall screen shows only a narrow strip of a wide
+ * scene, so start the strip at the world's subject instead of the middle.
+ */
+export function forPhone(source: string, focus = 800): string {
+  // A phone in portrait shows about 460 of the 1600 units; keep the subject in the middle of that strip.
+  const x0 = Math.round(Math.min(Math.max(focus - 231, 0), 1600 - 462))
+
+  return source.replace('viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice"', `viewBox="${x0} 0 ${1600 - x0} 1000" preserveAspectRatio="xMinYMid slice"`)
 }

@@ -483,6 +483,7 @@ export const cyberpunk: World = {
   blurb: 'A night city from a high balcony: flying cars, neon in Japanese, a welder, a breaking billboard, a robot chase, rockets.',
   alt: 'A neon night city seen from above: flying cars streaming in lanes, Japanese neon signs, a welder on a billboard, a flickering ramen sign, and now and then a robot chased across a skybridge or a rocket lifting off.',
   scheme: 'dark',
+  focus: 1390,
   colors: theme,
   problems,
   style: STYLE,

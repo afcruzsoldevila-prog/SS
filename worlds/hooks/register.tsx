@@ -3,6 +3,7 @@ import type { EngineInterface, Register, ThemeSetArgs } from 'claude-code'
 
 import type { WorldsCurrent, WorldsPulse } from '../types'
 import { asDeck, draw, pick } from './deck.js'
+import { forPhone } from './world.js'
 import type { World } from './world.js'
 import { WORLDS } from './worlds/index.js'
 
@@ -219,6 +220,8 @@ export const register: Register = on => {
     const seconds = (await $.clock.now()) / 1000
     const p: WorldsPulse = world.reacts === true ? await read($, pulse) : { kind: 'idle', at: 0, n: 0 }
 
-    return <Svg source={world.scene(seconds, p)} alt={world.alt} isInteractive />
+    const scene = world.scene(seconds, p)
+
+    return <Svg source={e.surface === 'mobile' ? forPhone(scene, world.focus) : scene} alt={world.alt} isInteractive />
   })
 }

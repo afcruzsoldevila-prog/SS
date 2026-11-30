@@ -280,6 +280,7 @@ export const samurai: World = {
   blurb: 'An anime standoff: a samurai with a glowing katana faces a giant fire-breathing demon under a huge moon.',
   alt: 'An anime-style night scene: on the right a samurai in profile with a glowing katana and a cloak marked 侍; on the left a giant red demon with horns and burning eyes, smoke curling from its nose, now and then breathing fire; a huge moon, a torii gate and falling cherry petals.',
   scheme: 'dark',
+  focus: 1260,
   colors: theme,
   problems,
   style: STYLE,

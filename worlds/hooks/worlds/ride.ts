@@ -350,6 +350,7 @@ export const ride: World = {
   blurb: 'A rider on a black superbike and a white dog in goggles, tongue out, on an endless road around the world.',
   alt: 'Low-poly scenery scrolling past an endless road: a rider on a sleek black superbike with a white dog in goggles poking its head out, tongue flapping; the land slowly changes from sea cliffs to mesas, snowy mountains, a city, rice fields and a savanna.',
   scheme: 'dark',
+  focus: 1230,
   colors: theme,
   problems,
   style: STYLE,

@@ -297,6 +297,7 @@ export const volcano: World = {
   blurb: 'A volcano in silhouette: a couple plays by the lava, hops between blocks, and slides into a cave when it erupts.',
   alt: 'A volcano at dusk in silhouette against glowing lava: two black figures, a man and a woman with streaming hair, hug, hop from block to block hand in hand and dance, then slide down into a cave when a magma bomb erupts, and climb back out.',
   scheme: 'dark',
+  focus: 1150,
   colors: theme,
   problems,
   style: STYLE,

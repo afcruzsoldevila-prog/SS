@@ -332,6 +332,7 @@ export const strongman: World = {
   blurb: 'A pop-art comic strongman who works with you: catches your message, lifts while Claude works, drops the bar when done.',
   alt: 'A pop-art comic scene with a sunburst and halftone dots: a mustached strongman in a striped leotard catches your message overhead, presses a 500 kg barbell rep after rep while Claude works, drops it with a THUD and bows when the answer is done, and flexes in between.',
   scheme: 'light',
+  focus: 1270,
   colors: theme,
   problems,
   style: STYLE,

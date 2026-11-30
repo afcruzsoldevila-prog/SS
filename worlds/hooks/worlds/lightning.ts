@@ -307,6 +307,7 @@ export const lightning: World = {
   blurb: 'A figure of white light on a stormy hill holds the lightning: flings it, catches it, leaps, cartwheels and runs, free.',
   alt: 'A stormy night hilltop where a glowing white figure gathers a ball of lightning, flings it to the clouds, catches a bolt in its hand, leaps, cartwheels, runs and stands with arms wide in the wind, while bolts fork far off and rain slants through.',
   scheme: 'dark',
+  focus: 520,
   colors: theme,
   problems,
   style: STYLE,
