@@ -75,16 +75,28 @@ const { theme, problems } = makeColors({
   },
 })
 
+/** Pixel squares (2 by 2) at the given spots, as one path. */
+const dots = (spots: readonly (readonly [number, number])[]): string => spots.map(([x, y]) => `M${x} ${y}h2v2h-2z`).join('')
+
+// A 48-point tile of moon dust: three small craters (shadowed floor, lit rim) and specks.
+const MOON_DUST = [
+  { d: dots([[8, 10], [10, 10], [8, 12], [10, 12], [12, 12], [30, 30], [32, 30], [34, 30], [30, 32], [32, 32], [34, 32], [36, 32], [32, 34], [34, 34], [40, 6], [42, 6], [40, 8]]), color: '#b8ae99' },
+  { d: dots([[6, 8], [8, 8], [6, 10], [28, 28], [30, 28], [32, 28], [28, 30], [38, 4], [40, 4]]), color: '#ddd5c3' },
+  { d: dots([[20, 4], [4, 26], [16, 38], [44, 20], [24, 18], [12, 44], [40, 42]]), color: '#bdb39f' },
+] as const
+
 // Retro print: monospace type, square boxes, hard offset shadows.
 const STYLE: ThemeStyle = {
   Text: { fontFamily: ['mono'], fontSize: 14, lineHeight: 22 },
   Heading: { fontFamily: ['mono'], fontWeight: 'bold', letterSpacing: 2 },
+  // Your messages: moon dust with small pixel craters, lit by the sun's orange.
   UserMessage: {
-    backgroundColor: '#f7f0e3',
-    color: '#0a0a24',
+    backgroundColor: '#cdc4b1',
+    color: '#1d1a2e',
     radius: 0,
     padding: 14,
     shadow: { x: 5, y: 5, blur: 0, color: '#f5a55a' },
+    fill: { vector: { viewBox: 48, size: [48, 48], repeat: true, paths: MOON_DUST } },
   },
   AssistantMessage: {
     backgroundColor: '#100f2e',
