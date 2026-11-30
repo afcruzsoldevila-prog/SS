@@ -6,6 +6,7 @@
 import type { Motion } from './motion.js'
 import { Canvas, sprite } from './pixel.js'
 import { capitalShip, dart, fighter, scout } from './ships.js'
+import { pixelText } from './sun.js'
 
 const P = 4
 
@@ -173,7 +174,7 @@ export function work(
   const [px, py] = plant
   const park: [number, number] = [sx + 190, sy + 30]
   // The ship docks on the refinery's far (right) side, clear of the conversation.
-  const dock: [number, number] = [px + 170, py]
+  const dock: [number, number] = [px + 230, py]
   const once = (name: string, body: string, seconds: number, start = 0, timing = 'ease-out'): string =>
     `animation:${motion.keyframes(name, body)} ${seconds}s ${timing} 1 both;animation-delay:${(start - t).toFixed(2)}s`
   const loop = (name: string, body: string, seconds: number, start = 0, timing = 'linear'): string =>
@@ -196,6 +197,25 @@ export function work(
   const through = (name: string, from: number, to: number, start: number, seconds: number): string =>
     `transform-box:view-box;transform-origin:0 0;${once(name, `from{transform:scale(${from})}to{transform:scale(${to})}`, seconds, start, 'ease-in')}`
 
+  // A thick energy beam from one point to another, its dashes flowing toward the far end.
+  const beamLine = (from: [number, number], to: [number, number], color: string, core: string): string =>
+    `<line x1="${from[0]}" y1="${from[1]}" x2="${to[0]}" y2="${to[1]}" stroke="${color}" stroke-width="16" opacity=".35"/>` +
+    `<line x1="${from[0]}" y1="${from[1]}" x2="${to[0]}" y2="${to[1]}" stroke="${core}" stroke-width="6" stroke-dasharray="14 10" style="${loop('flow', 'from{stroke-dashoffset:0}to{stroke-dashoffset:-48}', 0.5, 0, 'steps(4,end)')}"/>`
+  // A pixel charge bar with a label above a spot, filling over `seconds` from `start`.
+  const chargeBar = (at: [number, number], label: string, color: string, start: number, seconds: number, repeat?: number): string => {
+    const fill = repeat === undefined
+      ? once('fill', 'from{transform:scaleX(0)}to{transform:scaleX(1)}', seconds, start, 'steps(8,end)')
+      : loop('fill-loop', `0%{transform:scaleX(0)}${((start / repeat) * 100).toFixed(2)}%{transform:scaleX(0)}${(((start + seconds) / repeat) * 100).toFixed(2)}%{transform:scaleX(1)}100%{transform:scaleX(1)}`, repeat, 0, 'steps(40,end)')
+
+    return (
+      `<g transform="translate(${at[0]} ${at[1]})">` +
+      `<rect x="-42" y="-6" width="84" height="12" fill="#06061c" stroke="${color}" stroke-width="2"/>` +
+      `<rect x="-38" y="-2" width="76" height="4" fill="${color}" style="transform-box:fill-box;transform-origin:0 0;${fill}"/>` +
+      `<g style="${loop('label-blink', '0%,100%{opacity:1}50%{opacity:.4}', 1.2, 0, 'steps(2,end)')}">${sprite(pixelText(label, color), 0, -36, P)}</g>` +
+      `</g>`
+    )
+  }
+
   // The halo that shows the ship is charged.
   const halo = (color: string): string =>
     `<g style="${loop('charge', '0%,100%{opacity:.35}50%{opacity:.9}', 0.8, 0, 'steps(2,end)')}"><circle r="46" fill="${color}" opacity=".18"/><circle r="28" fill="${color}" opacity=".3"/></g>`
@@ -204,17 +224,7 @@ export function work(
     // Fly in from the left and park beside the sun while the sparkles stream in.
     // It comes out of a portal by the sun.
     const entry = portal('portal-in', park, 0, 1.6)
-    const sparkles = Array.from({ length: 12 }, (_, i) => {
-      const fly = loop(
-        'sparkle',
-        `0%{transform:translate(${sx}px,${sy}px);opacity:0}15%{opacity:1}100%{transform:translate(${park[0] - 40}px,${park[1]}px);opacity:.9}`,
-        1.1,
-        1.6 + i * 0.09,
-        'steps(8,end)',
-      )
-
-      return `<rect x="-4" y="${-4 + ((i * 7) % 5) * 4 - 8}" width="8" height="8" fill="${i % 3 === 0 ? '#ffffff' : '#ffd38f'}" opacity="0" style="${fly}"/>`
-    }).join('')
+    const sparkles = beamLine([sx, sy], [park[0] - 30, park[1]], '#ffd38f', '#fff3df') + chargeBar([park[0], park[1] - 70], 'HARVEST', '#ffd38f', 0.4, 3.6)
     const stopSparkles = once('spark-stop', '0%,99%{opacity:1}100%{opacity:0}', 4, 0, 'linear')
     const parked = once('parked', '0%,99%{opacity:1}100%{opacity:0}', 4, 0, 'linear')
 
@@ -282,15 +292,14 @@ export function work(
   // At the forge, 0 to 5.6 s: feeding, with energy dripping in and a beam to the conversation.
   const atForge =
     `<g transform="translate(${dock[0]} ${dock[1]})"><g style="${grow('d-forge', 0.3, 5)}">${halo('#5fd8f0')}<g transform="scale(-1 1)">${shipArt}</g></g></g>`
-  const pour = Array.from({ length: 10 }, (_, i) =>
-    `<rect x="-3" y="-3" width="6" height="6" fill="${i % 2 === 0 ? '#bff6ff' : '#5fd8f0'}" opacity="0" style="${loop(
-      'pour',
-      `0%{transform:translate(${dock[0] - 40}px,${dock[1]}px);opacity:0}10%{opacity:1}100%{transform:translate(${px + 124}px,${py}px);opacity:.2}`,
-      0.9,
-      i * 0.09,
-      'steps(6,end)',
-    )}"/>`,
-  ).join('')
+  // The energy flowing from the ship into the forge, and the forge's gauge filling.
+  const gaugeR = 104
+  const gaugeLen = Math.round(2 * Math.PI * gaugeR)
+  const pour =
+    beamLine([dock[0] - 30, dock[1]], [px + 124, py], '#5fd8f0', '#e6fdff') +
+    `<circle cx="${px}" cy="${py}" r="${gaugeR}" fill="none" stroke="#5fd8f0" stroke-width="8" stroke-dasharray="${gaugeLen}" transform="rotate(-90 ${px} ${py})" style="${cycle('gauge', `0%{stroke-dashoffset:${gaugeLen}}${pc(1)}{stroke-dashoffset:${gaugeLen}}${pc(5)}{stroke-dashoffset:0}100%{stroke-dashoffset:0}`, 'steps(24,end)')}"/>` +
+    `<circle cx="${px}" cy="${py}" r="30" fill="#bff6ff" style="${loop('core-flare', '0%,100%{opacity:.15}50%{opacity:.55}', 0.6, 0, 'steps(2,end)')}"/>` +
+    `<g style="${loop('label-blink', '0%,100%{opacity:1}50%{opacity:.4}', 1.2, 0, 'steps(2,end)')}">${sprite(pixelText('CHARGING', '#5fd8f0'), px, py - 150, P)}</g>`
   const beamCells = new Canvas()
   for (let x = 0; x < 70; x++) {
     beamCells.set(-x - 30, Math.round(x * 0.12), x % 4 === 0 ? '#ffffff' : '#5fd8f0')
@@ -317,8 +326,8 @@ export function work(
     return sprite(c, at[0], at[1], P)
   }
   const burst = (name: string, at: [number, number], hitAt: number): string =>
-    [0, 1, 2, 3, 4, 5].map(k => {
-      const a = (k / 6) * 2 * Math.PI
+    [0, 1, 2, 3].map(k => {
+      const a = (k / 4) * 2 * Math.PI + 0.4
       const dx = Math.round(Math.cos(a) * 40)
       const dy = Math.round(Math.sin(a) * 40)
 
@@ -340,15 +349,8 @@ export function work(
   const atSun = `<g transform="translate(${park[0]} ${park[1]})"><g style="${grow('d-sun', 13.8, 18.4)}">${halo('#ffd38f')}${shipArt}</g></g>`
   const moreSparkles =
     `<g opacity="0" style="${window('d-sparks', 14.6, 18.2)}">` +
-    Array.from({ length: 10 }, (_, i) =>
-      `<rect x="-4" y="${-4 + ((i * 7) % 5) * 4 - 8}" width="8" height="8" fill="${i % 3 === 0 ? '#ffffff' : '#ffd38f'}" style="${loop(
-        'sparkle',
-        `0%{transform:translate(${sx}px,${sy}px);opacity:0}15%{opacity:1}100%{transform:translate(${park[0] - 40}px,${park[1]}px);opacity:.9}`,
-        1.1,
-        i * 0.09,
-        'steps(8,end)',
-      )}"/>`,
-    ).join('') +
+    beamLine([sx, sy], [park[0] - 30, park[1]], '#ffd38f', '#fff3df') +
+    chargeBar([park[0], park[1] - 70], 'HARVEST', '#ffd38f', 14.6, 3.6, L) +
     `</g>`
 
   const gates =
