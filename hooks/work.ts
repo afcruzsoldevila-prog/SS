@@ -55,7 +55,8 @@ export function work(motion: Motion, phase: WorkPhase, t: number, ship: ShipName
   const [sx, sy] = sun
   const [px, py] = plant
   const park: [number, number] = [sx + 190, sy + 30]
-  const dock: [number, number] = [px - 110, py - 40]
+  // The ship docks on the refinery's far (right) side, clear of the conversation.
+  const dock: [number, number] = [px + 110, py - 30]
   const once = (name: string, body: string, seconds: number, start = 0, timing = 'ease-out'): string =>
     `animation:${motion.keyframes(name, body)} ${seconds}s ${timing} 1 both;animation-delay:${(start - t).toFixed(2)}s`
   const loop = (name: string, body: string, seconds: number, start = 0, timing = 'linear'): string =>
@@ -95,7 +96,7 @@ export function work(motion: Motion, phase: WorkPhase, t: number, ship: ShipName
   const pour = Array.from({ length: 10 }, (_, i) =>
     `<rect x="-3" y="-3" width="6" height="6" fill="${i % 2 === 0 ? '#bff6ff' : '#5fd8f0'}" opacity="0" style="${loop(
       'pour',
-      `0%{transform:translate(${dock[0] + 30}px,${dock[1] + 10}px);opacity:0}10%{opacity:1}100%{transform:translate(${px}px,${py - 48}px);opacity:.2}`,
+      `0%{transform:translate(${dock[0] - 30}px,${dock[1] + 10}px);opacity:0}10%{opacity:1}100%{transform:translate(${px}px,${py - 48}px);opacity:.2}`,
       0.9,
       1.4 + i * 0.09,
       'steps(6,end)',
@@ -106,6 +107,7 @@ export function work(motion: Motion, phase: WorkPhase, t: number, ship: ShipName
   return (
     `<g transform="translate(${px} ${py})"><circle r="70" fill="#5fd8f0" opacity=".08"/>${station}</g>` +
     pour +
-    `<g style="${travel}">${halo('#5fd8f0')}${shipSprite(motion, ship)}</g>`
+    // Docked, the ship turns to face the refinery.
+    `<g style="${travel}">${halo('#5fd8f0')}<g transform="scale(-1 1)">${shipSprite(motion, ship)}</g></g>`
   )
 }

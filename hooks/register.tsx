@@ -229,7 +229,7 @@ export const register: Register = on => {
     await $.command.register({
       name: 'space',
       description: 'Bring a visitor into view now (/space fighter), list them (/space), or /space live',
-      argumentHint: '[planet | andromeda | blackhole | spiral | comet | capital | fighter | whale | jellyfish | banana | teapot | voyager | alien | mercury | venus | mars | jupiter | uranus | neptune | debug | live]',
+      argumentHint: '[planet | andromeda | blackhole | spiral | comet | capital | fighter | whale | jellyfish | banana | teapot | voyager | alien | ship | mercury | venus | mars | jupiter | uranus | neptune | debug | live]',
     })
     await $.command.register({
       name: 'sun',
@@ -355,6 +355,22 @@ export const register: Register = on => {
       })
 
       return { text: `Visitors, one at a time:\n${lines.join('\n')}\n/space <name> brings one into view now; /space live goes back to the real schedule.` }
+    }
+    if (arg === 'ship') {
+      // Play the whole job now: harvest at the sun, then deliver to the refinery, then rest.
+      const ship = shipFor(await $.session.model())
+      const since = (await $.clock.now()) / 1000
+      await update($, activity, () => ({ phase: 'harvest', since, ship }))
+      $.clock.after(9000, async () => {
+        await update($, activity, () => ({ phase: 'deliver', since: since + 9, ship }))
+        await setLook($, 'ship preview', GLOW_STYLE)
+      })
+      $.clock.after(32000, async () => {
+        await update($, activity, a => ({ ...a, phase: 'idle' as const }))
+        await setLook($, 'ship preview over')
+      })
+
+      return { text: `Your ${ship === 'capital' ? 'capital ship' : ship === 'fighter' ? 'red fighter' : ship === 'dart' ? 'dart' : 'scout'} is on its way to the sun: harvest for 9 s, then it delivers to the refinery for about 20 s.` }
     }
     if (arg === 'debug') {
       const surfaces = await $.session.surfaces()
