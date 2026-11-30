@@ -149,6 +149,29 @@ function describeWindows(rateLimits: readonly SessionRateLimit[]): string {
   return rateLimits.map(limit => `${limit.kind} ${limit.percentUsed}%`).join(', ')
 }
 
+// What happened this run, for /space debug: each theme request and its answer,
+// each app that connected, and each time an app asked us to draw the scene.
+const log: string[] = []
+const note = (line: string): void => {
+  log.push(`${new Date().toISOString().slice(11, 19)} ${line}`)
+  if (log.length > 40) {
+    log.shift()
+  }
+}
+let drawAsks = 0
+
+/** Sets the look (with message styling where the app takes it) and notes the answer. */
+async function setLook($: EngineInterface, why: string): Promise<void> {
+  try {
+    const set = await $.theme.set({ ...LOOK, style: STYLE })
+    note(`set (${why}): ${set.isDrawn ? `drawn, request ${set.requestId}` : `not drawn: ${set.reason}`}`)
+  } catch (error) {
+    note(`set with style refused (${why}): ${String(error)}`)
+    const set = await $.theme.set(LOOK)
+    note(`set (${why}, no style): ${set.isDrawn ? `drawn, request ${set.requestId}` : `not drawn: ${set.reason}`}`)
+  }
+}
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const unpainted = problems.find(line => line.startsWith("Desktop won't paint"))
@@ -172,16 +195,21 @@ export const register: Register = on => {
       argumentHint: '[0-100 | live]',
     })
 
-    let set
-
-    try {
-      set = await $.theme.set({ ...LOOK, style: STYLE })
-    } catch (error) {
-      $.ui.log(`deep-space: message style not taken, set without it: ${String(error)}`)
-      set = await $.theme.set(LOOK)
-    }
+    await setLook($, 'session start')
 
     return next(e)
+  })
+
+  // When an app window connects, ask for the scene again while it is listening.
+  on('session.attach', async ($, e, next) => {
+    const done = await next(e)
+    note(`app connected: ${e.surface} (${e.clientId})`)
+
+    if (e.surface === 'desktop' || e.surface === 'mobile') {
+      await setLook($, `${e.surface} connected`)
+    }
+
+    return done
   })
 
   // Pushed after each turn, and when a rate-limit window moves a whole point.
@@ -245,16 +273,29 @@ export const register: Register = on => {
 
       return { text: `Visitors, one at a time:\n${lines.join('\n')}\n/space <name> brings one into view now; /space live goes back to the real schedule.` }
     }
+    if (arg === 'debug') {
+      const surfaces = await $.session.surfaces()
+      await setLook($, '/space debug')
+
+      return {
+        text: [
+          `Apps connected now: ${surfaces.length === 0 ? 'none' : surfaces.join(', ')}`,
+          `Times an app asked the mod to draw the scene: ${drawAsks}`,
+          'What happened:',
+          ...log,
+        ].join('\n'),
+      }
+    }
     if (arg === 'ground') {
       const set = await $.theme.set({ ...LOOK, backdrop: { color: '#b3261e' } })
 
       return { text: set.isDrawn ? 'Showing a plain red background (no animation). /space full goes back.' : `The app says it can't draw it: ${set.reason}` }
     }
     if (arg === 'full') {
-      const set = await $.theme.set(LOOK)
+      await setLook($, '/space full')
       await update($, preview, p => ({ ...p, simple: false }))
 
-      return { text: set.isDrawn ? 'Back to the full scene.' : `The app says it can't draw it: ${set.reason}` }
+      return { text: `Back to the full scene. ${log[log.length - 1] ?? ''}` }
     }
     if (arg === 'test' || arg === 'full') {
       await update($, preview, p => ({ ...p, simple: arg === 'test' }))
@@ -281,6 +322,9 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'Backdrop' }, async ($, e, next) => {
+    drawAsks++
+    note(`draw asked: surface ${e.surface}, scene ${e.props.scene}, from ${e.props.plugin}`)
+
     // Only this mod names its scene 'deep-space'; the plugin's label can carry its
     // marketplace (deep-space@deep-space), so match on the start of it.
     if (e.props.scene !== SCENE || !e.props.plugin.startsWith('deep-space')) {
