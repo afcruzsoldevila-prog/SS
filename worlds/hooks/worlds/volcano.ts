@@ -8,7 +8,7 @@ import type { ThemeStyle } from 'claude-code'
 import { makeColors } from '../make-colors.js'
 import { Motion } from '../motion.js'
 import type { Pulse, World } from '../world.js'
-import { r, seeded, svg } from '../world.js'
+import { line, r, ridge, seeded, svg, under } from '../world.js'
 
 const BLACK = '#0d0606'
 const LAVA = '#ff5a1a'
@@ -177,79 +177,179 @@ function couple(m: Motion): string {
 
 // ---- the volcano and the lava ----------------------------------------------------
 
+/** A meandering lava channel from (x, y) down the flank, as a list of points. */
+function channel(seed: number, x: number, y: number, drift: number, bottom: number): [number, number][] {
+  const rand = seeded(seed)
+  const pts: [number, number][] = [[x, y]]
+  let cx = x
+  let cy = y
+
+  while (cy < bottom) {
+    cy += 18 + rand() * 14
+    cx += drift * 9 + (rand() - 0.5) * 22
+    pts.push([cx, Math.min(cy, bottom)])
+  }
+
+  return pts
+}
+
 function mountain(m: Motion): string {
-  const cone =
-    `<path d="M380 640L700 260C730 240 790 240 820 260L1160 640Z" fill="#1c0d0b"/>` +
-    `<path d="M700 260C730 250 790 250 820 260L800 280C770 270 750 270 720 280Z" fill="${LAVA}" filter="url(#hot)"/>` +
-    // Lava rivers down the flank, glowing in slow pulses.
-    `<path d="M752 270C740 360 780 420 730 500S700 600 690 640M790 272C820 380 800 440 860 520S900 600 930 640" stroke="${LAVA}" stroke-width="10" fill="none" filter="url(#hot)" style="${m.loop('river', 6, '0%,100%{opacity:1}50%{opacity:.6}', 0, 'ease-in-out')}"/>` +
-    `<path d="M752 270C740 360 780 420 730 500S700 600 690 640M790 272C820 380 800 440 860 520S900 600 930 640" stroke="${GLOW}" stroke-width="3" fill="none"/>`
-  // A plume of smoke, rolling up and drifting.
-  const plume = [0, 1, 2, 3, 4]
-    .map(i => `<circle cx="760" cy="240" r="${50 + i * 10}" fill="#3a2422" opacity="0" style="${m.loop('plume', 20, '0%{transform:translate(0,0) scale(.5);opacity:0}15%{opacity:.7}100%{transform:translate(220px,-300px) scale(2.4);opacity:0}', i * 4)}"/>`)
+  // The cone: rough flanks up to a broken crater rim.
+  const left = ridge(51, 300, 690, 700, 262, 60, 0.55, 6)
+  const rim = ridge(52, 690, 830, 262, 256, 26, 0.6, 4)
+  const right = ridge(53, 830, 1240, 256, 700, 60, 0.55, 6)
+  const outline = [...left, ...rim.slice(1), ...right.slice(1)]
+  const cone = `<path d="${under(outline, 720)}" fill="url(#rockcone)"/>`
+  // Rim light along the crater edge, and gullies running down.
+  const rimLight = `<path d="${line(rim)}" stroke="#ff9a3a" stroke-width="4" fill="none" filter="url(#hot)"/>`
+  const rand = seeded(54)
+  let gullies = ''
+
+  for (let i = 0; i < 14; i++) {
+    const t = rand()
+    const top = outline[Math.floor(t * (outline.length - 1))] ?? [760, 260]
+    const len = 80 + rand() * 260
+    const lean = (top[0] - 760) / 400
+    gullies += `M${r(top[0])} ${r(top[1] + 6)}q${r(lean * 30 + (rand() - 0.5) * 20)} ${r(len / 2)} ${r(lean * 80)} ${r(len)}`
+  }
+
+  // Lava flows: a blurred red glow, an orange body, a yellow core, and dark crust drifting down them.
+  const flows = [
+    channel(55, 742, 270, -0.9, 700),
+    channel(56, 790, 268, 1.1, 700),
+    channel(57, 770, 280, 0.1, 680),
+  ]
+    .map(line)
     .join('')
-  // The eruption: a glowing bomb flung high, arcing to land in the lava lake; the crater flares.
+  const flow =
+    `<path d="${flows}" stroke="#ff2a0a" stroke-width="24" fill="none" stroke-linejoin="round" opacity=".55" filter="url(#glowwide)" style="${m.loop('flowglow', 7, '0%,100%{opacity:.6}50%{opacity:.35}', 0, 'ease-in-out')}"/>` +
+    `<path d="${flows}" stroke="#ff6a14" stroke-width="10" fill="none" stroke-linejoin="round" stroke-linecap="round"/>` +
+    `<path d="${flows}" stroke="#ffd24a" stroke-width="3.5" fill="none" stroke-linejoin="round" stroke-linecap="round"/>` +
+    `<path d="${flows}" stroke="#3a1208" stroke-width="5" fill="none" stroke-linejoin="round" stroke-dasharray="3 19 9 33" opacity=".4" style="${m.loop('crustflow', 9, 'from{stroke-dashoffset:0}to{stroke-dashoffset:-64}')}"/>`
+
+  // The crater's glow, thrown up onto the plume.
+  const crater = `<ellipse cx="760" cy="262" rx="120" ry="40" fill="url(#craterglow)" style="${m.loop('crater', 5, '0%,100%{opacity:1}50%{opacity:.7}', 0, 'ease-in-out')}"/>`
+
+  // The plume: billows of ash, lit orange from below, rolling up and leaning with the wind.
+  const prand = seeded(58)
+  const plume = Array.from({ length: 16 }, (_, i) => {
+    const rx = 70 + prand() * 50
+    const ry = rx * (0.6 + prand() * 0.3)
+
+    return `<ellipse cx="${r(760 + (prand() - 0.5) * 40)}" cy="240" rx="${r(rx)}" ry="${r(ry)}" fill="url(#ash)" opacity="0" filter="url(#billow)" style="${m.loop('plume', 32, '0%{transform:translate(0,0) scale(.4);opacity:0}8%{opacity:.85}60%{opacity:.6}100%{transform:translate(340px,-360px) scale(2.8);opacity:0}', i * 2)}"/>`
+  }).join('')
+  // Now and then, lightning flickers inside the ash cloud.
+  const bolt = `<path d="M870 60l-24 40l18 4l-30 52l12 2l-20 40" stroke="#efe6ff" stroke-width="3" fill="none" filter="url(#hot)" opacity="0" style="${m.show('ashbolt', 37, 9, [
+    [0, 'opacity:0'],
+    [0.05, 'opacity:1'],
+    [0.2, 'opacity:.2'],
+    [0.3, 'opacity:.9'],
+    [0.8, 'opacity:0'],
+  ])}"/>`
+
+  // The eruption: a glowing bomb flung high with a smoking trail, landing in the lava lake.
   const bomb =
     `<g opacity="0" style="${m.show('bomb', LOOP, 22, [
       [0, 'opacity:1;transform:translate(760px,250px) scale(.6);animation-timing-function:ease-out'],
       [4, 'opacity:1;transform:translate(560px,-40px) scale(1.2);animation-timing-function:ease-in'],
       [8, 'opacity:1;transform:translate(330px,860px) scale(1.4)'],
       [8.3, 'opacity:0;transform:translate(330px,860px) scale(1.4)'],
-    ])}"><circle r="34" fill="${LAVA}" filter="url(#hot)"/><circle r="22" fill="${GLOW}"/><path d="M0 34C10 80 -6 120 4 170" stroke="#3a2422" stroke-width="22" stroke-linecap="round" opacity=".6"/></g>` +
-    `<ellipse cx="760" cy="262" rx="90" ry="40" fill="${GLOW}" opacity="0" filter="url(#hot)" style="${m.show('flare', LOOP, 21, [
+    ])}"><path d="M0 30C10 80 -6 120 4 180" stroke="#3a2a28" stroke-width="30" stroke-linecap="round" opacity=".55" filter="url(#billow)"/>` +
+    `<circle r="40" fill="#ff3a0a" opacity=".6" filter="url(#glowwide)"/><path d="M-30 -6C-28 -26 -6 -34 12 -28C30 -20 34 0 26 16C14 32 -12 32 -24 18C-30 10 -31 2 -30 -6Z" fill="#3a1408"/>` +
+    `<path d="M-18 -10l10 6l-4 12M6 -20l4 14l14 2M-10 14l14 -4" stroke="#ffb02a" stroke-width="3" fill="none"/></g>` +
+    `<ellipse cx="760" cy="262" rx="160" ry="70" fill="${GLOW}" opacity="0" filter="url(#glowwide)" style="${m.show('flare', LOOP, 21, [
       [0, 'opacity:0'],
-      [1, 'opacity:.9'],
+      [1, 'opacity:.8'],
       [4, 'opacity:0'],
     ])}"/>` +
-    // Where it lands: a splash of lava.
-    [0, 1, 2, 3, 4, 5]
+    [0, 1, 2, 3, 4, 5, 6, 7]
       .map(i => {
-        const dx = (i - 2.5) * 40
-        const dy = -80 - (i % 3) * 40
+        const dx = (i - 3.5) * 34
+        const dy = -70 - (i % 3) * 46
 
-        return `<circle cx="330" cy="860" r="9" fill="${GLOW}" opacity="0" style="${m.show(`splash${i}`, LOOP, 30, [
+        return `<circle cx="330" cy="868" r="${6 + (i % 3) * 2}" fill="${i % 2 === 0 ? GLOW : '#ff6a14'}" opacity="0" style="${m.show(`splash${i}`, LOOP, 30, [
           [0, 'opacity:0;transform:translate(0,0)'],
           [0.2, 'opacity:1;transform:translate(0,0);animation-timing-function:ease-out'],
           [1, `opacity:1;transform:translate(${dx}px,${dy}px);animation-timing-function:ease-in`],
-          [2, `opacity:0;transform:translate(${dx * 1.6}px,20px)`],
+          [2, `opacity:0;transform:translate(${r(dx * 1.6)}px,20px)`],
         ])}"/>`
       })
       .join('')
 
-  return plume + cone + bomb
+  return plume + bolt + cone + `<path d="${gullies}" stroke="#0a0404" stroke-width="3" fill="none" opacity=".6"/>` + crater + rimLight + flow + bomb
 }
 
+/** The lava lake: molten glow under drifting plates of black crust, with cracks of fire between them. */
 function lavaLake(m: Motion): string {
-  const lake = `<path d="M0 880C300 860 600 900 900 880S1400 870 1600 890V1000H0Z" fill="${LAVA}" filter="url(#hot)"/><path d="M0 900C300 884 600 920 900 900S1400 890 1600 910V1000H0Z" fill="#ff7a2a"/>`
-  // Crust plates drifting on the lava.
-  const crust = `<g style="${m.loop('crust', 40, 'from{transform:translateX(0)}to{transform:translateX(-200px)}')}">` +
-    Array.from({ length: 12 }, (_, i) => `<path d="M${i * 170} ${930 + (i % 3) * 20}l40 -6l50 8l-10 12l-60 2z" fill="#3a1410"/>`).join('') +
-    `</g>`
-  // Bubbles that swell and pop.
   const rand = seeded(5)
-  const bubbles = Array.from({ length: 9 }, (_, i) => {
-    const x = 100 + rand() * 1400
-    const y = 920 + rand() * 60
+  let plates = ''
+  let y = 884
+  let row = 0
 
-    return `<circle cx="${r(x)}" cy="${r(y)}" r="10" fill="${GLOW}" style="transform-origin:${r(x)}px ${r(y)}px;${m.loop('bubble', 5 + (i % 3), '0%{transform:scale(0);opacity:1}70%{transform:scale(1.4);opacity:1}80%{transform:scale(1.8);opacity:0}100%{transform:scale(0);opacity:0}', rand() * 6)}"/>`
+  while (y < 1010) {
+    const h = 14 + row * 9
+    const w = 40 + row * 26
+
+    for (let x = -260; x < 1900; ) {
+      const pw = w * (0.6 + rand() * 0.9)
+      const cx = x + pw / 2
+      const cy = y + h / 2 + (rand() - 0.5) * h * 0.5
+      const sides = 5 + Math.floor(rand() * 4)
+      const turn = rand() * Math.PI
+      let d = ''
+
+      for (let k = 0; k < sides; k++) {
+        const a = turn + (k / sides) * Math.PI * 2 + (rand() - 0.5) * 0.5
+        const rx = pw * (0.38 + rand() * 0.14)
+        const ry = h * (0.4 + rand() * 0.2)
+        d += `${k === 0 ? 'M' : 'L'}${r(cx + Math.cos(a) * rx)} ${r(cy + Math.sin(a) * ry)}`
+      }
+      plates += `${d}Z`
+      x += pw * (0.85 + rand() * 0.25)
+    }
+    y += h
+    row++
+  }
+
+  const lake =
+    `<path d="M0 884C300 872 600 896 900 884S1400 876 1600 890V1000H0Z" fill="url(#molten)"/>` +
+    `<rect y="870" width="1600" height="130" filter="url(#magma)" clip-path="url(#lakeclip)" opacity=".9"/>`
+  const crust =
+    `<g clip-path="url(#lakeclip)"><g style="${m.loop('crust', 60, 'from{transform:translateX(0)}to{transform:translateX(-120px)}')}">` +
+    `<path d="${plates}" fill="url(#crust)" stroke="#ff7a1a" stroke-width="1.4" stroke-opacity=".55"/></g></g>`
+  // Bubbles that swell, split and splash.
+  const bubbles = Array.from({ length: 10 }, (_, i) => {
+    const x = 80 + rand() * 1440
+    const by = 900 + rand() * 80
+
+    return `<g transform="translate(${r(x)} ${r(by)})"><circle r="9" fill="#ffd24a" stroke="#8a2a0a" stroke-width="2" style="${m.loop('bubble', 5 + (i % 3), '0%{transform:scale(0);opacity:1}70%{transform:scale(1.3);opacity:1}78%{transform:scale(1.7);opacity:0}100%{transform:scale(0);opacity:0}', rand() * 6)}"/></g>`
   }).join('')
+  // Heat shimmer over the lake.
+  const shimmer = `<rect y="830" width="1600" height="60" fill="url(#heat)" style="transform-origin:800px 860px;${m.loop('shim', 2.6, '0%,100%{transform:scaleY(1);opacity:.7}50%{transform:scaleY(1.4);opacity:.4}', 0, 'ease-in-out')}"/>`
 
-  return lake + crust + bubbles
+  return lake + crust + bubbles + shimmer
 }
 
 function rocks(): string {
-  // Black blocks they hop between, the slope down to the cave on the left, the cave mouth.
-  const block = (x: number, y: number, w: number) => `<path d="M${x - w / 2} ${y}l10 -6h${w - 20}l10 6l-6 ${90}h${-w + 12}z" fill="${BLACK}"/><path d="M${x - w / 2 + 10} ${y - 4}h${w - 20}" stroke="${LAVA}" stroke-width="2" opacity=".6"/>`
+  // Basalt blocks they hop between, lit orange from the lava below; the rocky slope down to the cave.
+  const block = (x: number, y: number, w: number, seed: number) => {
+    const top = ridge(seed, x - w / 2, x + w / 2, y + 2, y + 2, 10, 0.5, 3).map(([px, py]) => [px, Math.min(py, y + 3)] as [number, number])
+    const shape = `M${r(x - w / 2 + 4)} ${y + 96}` + top.map(([px, py]) => `L${r(px)} ${r(py)}`).join('') + `L${r(x + w / 2 - 4)} ${y + 96}Z`
+
+    return `<path d="${shape}" fill="url(#basalt)"/><path d="M${x - w / 2 + 14} ${y + 14}v70M${x - 6} ${y + 10}v76M${x + w / 2 - 16} ${y + 16}v68" stroke="#000" stroke-width="2" opacity=".5"/><path d="${line(top)}" stroke="#ff8a3a" stroke-width="1.5" fill="none" opacity=".45"/>`
+  }
+  const slope = ridge(81, -20, 480, 640, 800, 40, 0.55, 6)
 
   return (
-    `<path d="M0 640C80 620 200 640 300 700L470 790L480 1000H0Z" fill="#4a1810"/><path d="M60 700l60 40l-20 50M220 720l40 60" stroke="${LAVA}" stroke-width="3" fill="none" opacity=".7"/>` +
-    // The cave: a dark mouth with a faint warm glow inside.
-    `<path d="M180 900C180 840 220 820 260 820S330 850 330 900Z" fill="#000000"/><path d="M200 900C204 870 230 856 260 856S316 870 320 900Z" fill="#2a0f0a"/>` +
-    block(1330, 800, 200) +
-    block(1150, 840, 110) +
-    block(950, 820, 120) +
-    block(730, 850, 140) +
-    `<path d="M1500 1000L1440 760L1500 700L1600 690V1000Z" fill="${BLACK}"/>`
+    `<path d="${under(slope, 1000)}" fill="url(#slope)"/><path d="${line(slope)}" stroke="#ff8a3a" stroke-width="2" fill="none" opacity=".5"/>` +
+    `<path d="M60 720l40 30l-14 44M220 740l30 50l-10 40M360 800l20 40" stroke="#ff5a1a" stroke-width="2.5" fill="none" opacity=".7" filter="url(#hot)"/>` +
+    // The cave: a dark mouth with a faint warm glow deep inside.
+    `<path d="M176 902C176 838 218 816 260 816S334 846 334 902Z" fill="#050202"/><ellipse cx="260" cy="890" rx="44" ry="18" fill="#4a1408" filter="url(#glowwide)" opacity=".8"/>` +
+    block(1330, 800, 200, 82) +
+    block(1150, 840, 110, 83) +
+    block(950, 820, 120, 84) +
+    block(730, 850, 140, 85) +
+    `<path d="M1500 1000L1440 760L1470 724L1510 706L1600 690V1000Z" fill="url(#basalt)"/>`
   )
 }
 
@@ -272,17 +372,32 @@ function embers(m: Motion): string {
 function scene(seconds: number, _pulse: Pulse): string {
   const m = new Motion(seconds)
   const defs =
-    `<linearGradient id="fire" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a0a14"/><stop offset=".4" stop-color="#5a1420"/><stop offset=".75" stop-color="#c8401a"/><stop offset="1" stop-color="#ff8a2a"/></linearGradient>` +
-    `<linearGradient id="field" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e0501e"/><stop offset=".5" stop-color="#b8361a"/><stop offset="1" stop-color="#ff7a2a"/></linearGradient>` +
-    `<filter id="hot" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`
+    `<linearGradient id="fire" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0c0507"/><stop offset=".35" stop-color="#2e0c12"/><stop offset=".6" stop-color="#7a1c12"/><stop offset=".72" stop-color="#d0461a"/><stop offset="1" stop-color="#ff8a2a"/></linearGradient>` +
+    `<linearGradient id="field" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d8501e"/><stop offset=".5" stop-color="#9a2c14"/><stop offset="1" stop-color="#ff7a2a"/></linearGradient>` +
+    `<linearGradient id="rockcone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a1a14"/><stop offset=".3" stop-color="#1e0c0a"/><stop offset="1" stop-color="#2a0e08"/></linearGradient>` +
+    `<radialGradient id="craterglow"><stop offset="0" stop-color="#ffe08a"/><stop offset=".4" stop-color="#ff7a1a" stop-opacity=".8"/><stop offset="1" stop-color="#ff3a0a" stop-opacity="0"/></radialGradient>` +
+    `<radialGradient id="ash" cx=".5" cy=".7" r=".6"><stop offset="0" stop-color="#8a4a30"/><stop offset=".5" stop-color="#4a3232"/><stop offset="1" stop-color="#2a2226"/></radialGradient>` +
+    `<linearGradient id="molten" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff7a1a"/><stop offset=".4" stop-color="#ffb02a"/><stop offset="1" stop-color="#ff5a14"/></linearGradient>` +
+    `<linearGradient id="crust" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a1810"/><stop offset="1" stop-color="#140806"/></linearGradient>` +
+    `<linearGradient id="basalt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a1612"/><stop offset=".55" stop-color="#120806"/><stop offset="1" stop-color="#6a220c"/></linearGradient>` +
+    `<linearGradient id="slope" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3a1810"/><stop offset=".6" stop-color="#1a0a08"/><stop offset="1" stop-color="#5a1c0c"/></linearGradient>` +
+    `<linearGradient id="heat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb02a" stop-opacity="0"/><stop offset=".7" stop-color="#ffb02a" stop-opacity=".25"/><stop offset="1" stop-color="#ffb02a" stop-opacity="0"/></linearGradient>` +
+    `<clipPath id="lakeclip"><path d="M0 884C300 872 600 896 900 884S1400 876 1600 890V1000H0Z"/></clipPath>` +
+    `<filter id="magma" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".012 .05" numOctaves="3" seed="7"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 .9  0 0 0 0 .4  0 0 0 2.2 -1.1"/></filter>` +
+    `<filter id="hot" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>` +
+    `<filter id="glowwide" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="10"/></filter>` +
+    `<filter id="billow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="14"/></filter>`
 
-  const ash = `<path d="M0 160C200 120 400 180 700 140S1200 100 1600 160V0H0Z" fill="#2a1418" opacity=".8"/><path d="M0 260C300 220 600 280 900 240S1400 220 1600 260V160C1300 120 900 150 600 170S200 140 0 180Z" fill="#3a1c1e" opacity=".5"/>`
+  // Ash clouds hanging over everything, their undersides lit by the fire.
+  const ash =
+    `<path d="M0 0H1600V150C1400 200 1200 130 1000 180S600 120 400 170S100 130 0 160Z" fill="#1a0c10" opacity=".9"/>` +
+    `<path d="M0 160C100 130 400 170 400 170S600 120 1000 180S1400 200 1600 150V190C1400 240 1200 170 1000 220S600 160 400 210S100 170 0 200Z" fill="#5a1c14" opacity=".55" filter="url(#billow)"/>`
 
   const body =
     `<rect width="1600" height="1000" fill="url(#fire)"/>` +
     ash +
     mountain(m) +
-    `<path d="M0 700C300 640 500 700 800 680S1300 640 1600 700V900H0Z" fill="url(#field)"/>` +
+    `<path d="M0 700C300 650 500 700 800 684S1300 650 1600 700V900H0Z" fill="url(#field)"/>` +
     lavaLake(m) +
     rocks() +
     couple(m) +
@@ -294,7 +409,7 @@ function scene(seconds: number, _pulse: Pulse): string {
 export const volcano: World = {
   id: 'volcano',
   name: 'Magma',
-  blurb: 'A volcano in silhouette: a couple plays by the lava, hops between blocks, and slides into a cave when it erupts.',
+  blurb: 'A realistic erupting volcano: a couple in silhouette plays by the lava, hops between blocks, and slides into a cave when it erupts.',
   alt: 'A volcano at dusk in silhouette against glowing lava: two black figures, a man and a woman with streaming hair, hug, hop from block to block hand in hand and dance, then slide down into a cave when a magma bomb erupts, and climb back out.',
   scheme: 'dark',
   focus: 1150,
