@@ -67,3 +67,56 @@ export function forPhone(source: string, focus = 800): string {
 
   return source.replace('viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice"', `viewBox="${x0} 0 ${1600 - x0} 1000" preserveAspectRatio="xMinYMid slice"`)
 }
+
+/**
+ * A natural ridgeline from x0 to x1 by midpoint displacement: `rough` is how
+ * much each halving keeps of the jaggedness (.5 smooth hills, .6 rocky peaks).
+ * Gives back points from left to right.
+ */
+export function ridge(seed: number, x0: number, x1: number, y0: number, y1: number, amp: number, rough = 0.55, depth = 7): [number, number][] {
+  const rand = seeded(seed)
+  let pts: [number, number][] = [
+    [x0, y0],
+    [x1, y1],
+  ]
+  let a = amp
+
+  for (let d = 0; d < depth; d++) {
+    const next: [number, number][] = []
+
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [ax, ay] = pts[i] as [number, number]
+      const [bx, by] = pts[i + 1] as [number, number]
+      next.push([ax, ay], [(ax + bx) / 2, (ay + by) / 2 + (rand() - 0.5) * a])
+    }
+    next.push(pts[pts.length - 1] as [number, number])
+    pts = next
+    a *= rough
+  }
+
+  return pts
+}
+
+/** A filled shape under a line of points, down to `bottom`. */
+export function under(pts: readonly (readonly [number, number])[], bottom: number): string {
+  const first = pts[0] ?? [0, 0]
+  const last = pts[pts.length - 1] ?? [0, 0]
+
+  return `M${r(first[0])} ${bottom}` + pts.map(([x, y]) => `L${r(x)} ${r(y)}`).join('') + `L${r(last[0])} ${bottom}Z`
+}
+
+/** Just the line through the points. */
+export function line(pts: readonly (readonly [number, number])[]): string {
+  return pts.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${r(x)} ${r(y)}`).join('')
+}
+
+/**
+ * A fine grain to lay over a surface: fractal noise turned to a faint shading.
+ * `id` names the filter; apply it to a rect clipped to the surface.
+ */
+export function grain(id: string, frequency: number, strength: number, seed = 3): string {
+  return (
+    `<filter id="${id}" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="${frequency}" numOctaves="3" seed="${seed}"/>` +
+    `<feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 ${strength} 0"/></filter>`
+  )
+}
